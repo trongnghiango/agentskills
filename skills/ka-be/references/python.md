@@ -1,6 +1,6 @@
 # Python Clean / Hexagonal Architecture Blueprint
 
-This blueprint describes the specific implementation standards for Python 3.11+ backend services, workers, and CLI applications (as established in `tax-service-portal`).
+This blueprint describes the specific implementation standards for Python 3.11+ backend services, workers, and CLI applications.
 
 ---
 

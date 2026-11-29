@@ -5,7 +5,7 @@
 - SKILL.md ≤ 300 dòng (giữ progressive disclosure)
 - Mọi đường dẫn cục bộ tới references/, templates/, examples/, assets/, ../<skill>/ đều tồn tại BÊN TRONG skills/
 - Cấm tham chiếu trực tiếp standards/ từ trong SKILL.md (đảm bảo symlink skills/ độc lập)
-- Cấm rò rỉ tên dự án nội bộ riêng tư (vd: stax / @stax) vào repo skill chung
+- Cấm rò rỉ tên dự án nội bộ riêng tư (danh sách tại scripts/private-leak-terms.txt) vào repo skill chung
 """
 import glob
 import os
@@ -23,12 +23,53 @@ LOCAL_REF = re.compile(
     r"`((?:\.\./[a-z0-9-]+/)?(?:references|templates|examples|assets)/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+|\.\./[a-z0-9-]+/SKILL\.md)`"
 )
 ROOT_ONLY_REF = re.compile(r"`(standards/[A-Za-z0-9._/-]+)`")
-PRIVATE_LEAK = re.compile(r"(?:@stax\b|\bstax-backend\b|\bstax\b)", re.IGNORECASE)
+LEAK_TERMS_FILE = os.path.join("scripts", "private-leak-terms.txt")
 
 errors, warns, rows = [], [], []
 
 
+def compile_leak_patterns(term: str) -> list[re.Pattern[str]]:
+    """Boundary-aware literal matcher; works for terms that start with '@' or '-'.
+
+    \\b only exists next to a word character, so a term like '@org' needs (?<!\\w)
+    on that side. The positive/negative self-checks below fail the lint loudly when
+    the boundary logic itself is wrong, instead of silently matching nothing.
+    """
+    left = r"\b" if re.match(r"\w", term[0]) else r"(?<!\w)"
+    right = r"\b" if re.match(r"\w", term[-1]) else r"(?!\w)"
+    pattern = re.compile(left + re.escape(term) + right, re.IGNORECASE)
+    positives = [f'"{term}/pkg"', f"dep {term} usage"]
+    negatives = [f"x{term}", f"{term}x"]
+    for sample in positives:
+        if not pattern.search(sample):
+            errors.append(f"{LEAK_TERMS_FILE}: term '{term}' không khớp mẫu dương '{sample}' (lỗi biên regex)")
+    for sample in negatives:
+        if pattern.search(sample):
+            errors.append(f"{LEAK_TERMS_FILE}: term '{term}' khớp oan mẫu âm '{sample}' (biên quá rộng)")
+    return [pattern]
+
+
+def load_leak_patterns(root: str) -> list[re.Pattern[str]]:
+    path = os.path.join(root, LEAK_TERMS_FILE)
+    if not os.path.exists(path):
+        errors.append(f"{LEAK_TERMS_FILE}: thiếu file danh sách từ khoá cấm (không được coi là 0 leak)")
+        return []
+    terms = [
+        line.strip()
+        for line in open(path, encoding="utf-8")
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if not terms:
+        errors.append(f"{LEAK_TERMS_FILE}: danh sách từ khoá cấm rỗng")
+        return []
+    patterns = []
+    for term in terms:
+        patterns.extend(compile_leak_patterns(term))
+    return patterns
+
+
 def check_private_leaks(root: str) -> None:
+    patterns = load_leak_patterns(root)
     scan_dirs = ["skills", "standards", "runtime-templates", "templates"]
     scan_files = ["README.md", "AGENTS.md", "NEW_PROJECT_SETUP.md", "SKILL_THEME.md"]
     targets = [os.path.join(root, f) for f in scan_files if os.path.exists(os.path.join(root, f))]
@@ -43,7 +84,7 @@ def check_private_leaks(root: str) -> None:
     for path in sorted(targets):
         rel = os.path.relpath(path, root)
         text = open(path, encoding="utf-8").read()
-        if PRIVATE_LEAK.search(text):
+        if any(p.search(text) for p in patterns):
             errors.append(f"{rel}: phát hiện tên dự án riêng tư bị rò rỉ vào bộ skill chung")
 
 

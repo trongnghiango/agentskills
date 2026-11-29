@@ -28,8 +28,9 @@ import (
 )
 
 var (
-	ErrInvalidTitle   = errors.New("title cannot be empty")
+	ErrInvalidTitle    = errors.New("title cannot be empty")
 	ErrAlreadyFinished = errors.New("task is already finished")
+	ErrTenantMismatch  = errors.New("tenant mismatch: refusing cross-tenant write")
 )
 
 // Task represents the pure core business entity
@@ -53,6 +54,18 @@ func NewTask(id, tenantID, title, description string) (*Task, error) {
 		description: description,
 		isFinished:  false,
 	}, nil
+}
+
+// RehydrateTask rebuilds a Task from trusted persistence data without re-validating.
+// The mapper lives in another package, so it must not touch unexported fields.
+func RehydrateTask(id, tenantID, title, description string, isFinished bool) *Task {
+	return &Task{
+		id:          id,
+		tenantID:    tenantID,
+		title:       title,
+		description: description,
+		isFinished:  isFinished,
+	}
 }
 
 // Getters to restrict direct mutation
@@ -103,15 +116,9 @@ type dbTask struct {
 }
 
 // ToDomain maps database records to domain objects
-func ToDomain(db *dbTask) *Task {
+func ToDomain(db *dbTask) *domain.Task {
 	// Re-construct aggregate bypassing validator since data is already persistence-proven
-	return &domain.Task{
-		id:          db.ID,
-		tenantID:    db.TenantID,
-		title:       db.Title,
-		description: db.Description.String,
-		isFinished:  db.IsFinished,
-	}
+	return domain.RehydrateTask(db.ID, db.TenantID, db.Title, db.Description.String, db.IsFinished)
 }
 
 // ToPersistence maps domain aggregates to database records
@@ -178,12 +185,25 @@ func (r *SqlxTaskRepository) Save(ctx context.Context, task *domain.Task) error 
 
 	data := ToPersistence(task)
 	query := `
-		INSERT INTO tasks (id, tenant_id, title, description, is_finished) 
+		INSERT INTO tasks AS tasks (id, tenant_id, title, description, is_finished)
 		VALUES (:id, :tenant_id, :title, :description, :is_finished)
-		ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description, is_finished = EXCLUDED.is_finished
+		ON CONFLICT (id) DO UPDATE
+		SET title = EXCLUDED.title, description = EXCLUDED.description, is_finished = EXCLUDED.is_finished
+		WHERE tasks.tenant_id = EXCLUDED.tenant_id
 	`
-	_, err := r.db.NamedExecContext(ctx, query, data)
-	return err
+	result, err := r.db.NamedExecContext(ctx, query, data)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		// The conflict row belongs to another tenant; fail loudly instead of a silent no-op.
+		return domain.ErrTenantMismatch
+	}
+	return nil
 }
 ```
 
@@ -193,6 +213,8 @@ package usecase
 
 import (
 	"context"
+	"errors"
+
 	"myproject/domain"
 )
 

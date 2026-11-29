@@ -150,7 +150,7 @@ export class DrizzleItemRepository implements IItemRepository {
       await this.db
         .update(itemsTable)
         .set({ title: data.title, description: data.description, status: data.status })
-        .where(eq(itemsTable.id, item.id));
+        .where(and(eq(itemsTable.id, item.id), eq(itemsTable.userId, item.userId)));
     } else {
       await this.db.insert(itemsTable).values(data);
     }
@@ -169,7 +169,7 @@ import { Item } from '../domain/entities/item.entity';
 import { BusinessRuleValidationException } from '../exceptions';
 import { UserContext } from '../infrastructure/auth/user-context';
 
-const createItemSchema = z.zod({
+const createItemSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
 });

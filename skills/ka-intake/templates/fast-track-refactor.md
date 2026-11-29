@@ -1,5 +1,5 @@
 # ⚡ FAST-TRACK REFACTORING & DECOUPLING SPEC TEMPLATE
-> Sử dụng template này khi cần tái cấu trúc phân tầng Clean Architecture, bẻ gãy Circular Dependency, loại bỏ `forwardRef()` và áp dụng Registry Pattern (ADR-011).
+> Sử dụng template này khi cần tái cấu trúc phân tầng Clean Architecture, bẻ gãy Circular Dependency, loại bỏ `forwardRef()` và áp dụng Registry Pattern (xem ADR của dự án nếu có).
 
 ---
 
@@ -12,7 +12,7 @@
 - [ ] **Phương án 1 — Domain Events qua EventBus**:
   - Module phát hành sự kiện: [VD: `DealWonEvent`] với **Self-Contained Payload**.
   - Module nhận sự kiện đăng ký Listener độc lập. Cấm Listener inject Repository của Module phát hành.
-- [ ] **Phương án 2 — Registry Pattern (ADR-011)**:
+- [ ] **Phương án 2 — Registry Pattern**:
   - Module cấp trên định nghĩa Provider Port và Registry.
   - Module cấp dưới tự đăng ký Provider vào Registry lúc khởi động (`onModuleInit` / init function).
 - [ ] **Phương án 3 — Single Screen Rule Refactoring**:

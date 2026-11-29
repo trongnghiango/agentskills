@@ -8,7 +8,7 @@
   - Không cập nhật (`UPDATE`) đè mất lịch sử số dư; ghi nhận qua các bút toán/sự kiện bất biến.
   - **Zero Ghost Transactions**: CSDL chỉ phản ánh chứng từ có thực, không tự sinh bút toán ảo để ép khớp số.
 - **Idempotency Key Protocol** *(khi làm thanh toán, đặt hàng, webhook, tiến trình dễ bị retry trùng)*:
-  - Hỗ trợ `Idempotency-Key` (hoặc `requestId` / unique constraint) cho các mutation không tự lũy đẳng (non-idempotent) để bấm đúp hoặc retry mạng không tạo 2 giao dịch. *(Không bắt buộc cho CRUD cập nhật thông tin hồ sơ thông thường vốn đã idempotent).* chập chờn, trả về ngay kết quả cũ mà không thực hiện lại logic.
+  - Hỗ trợ `Idempotency-Key` (hoặc `requestId` / unique constraint) cho các mutation không tự lũy đẳng (non-idempotent) để bấm đúp hoặc retry mạng không tạo 2 giao dịch; lần retry trả về kết quả cũ thay vì chạy lại logic. *(Không bắt buộc cho CRUD cập nhật thông tin hồ sơ thông thường vốn đã idempotent).*
 
 ---
 

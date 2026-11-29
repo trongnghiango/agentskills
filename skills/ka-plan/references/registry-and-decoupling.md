@@ -15,7 +15,7 @@ Mọi hệ thống Modular Monolith hoặc Microservices đều phải phân c�
 
 ---
 
-## 2. GIẢI PHÁP 1: REGISTRY PATTERN (INVERSION OF CONTROL — ADR-011)
+## 2. GIẢI PHÁP 1: REGISTRY PATTERN (INVERSION OF CONTROL)
 Áp dụng khi Module nền tảng (Tier 1/2) cần thu thập hoặc kích hoạt các thành phần do Module nghiệp vụ (Tier 3) định nghĩa mà không được import ngược lại.
 
 ### A. Triển khai trong TypeScript (NestJS / Pure TS)

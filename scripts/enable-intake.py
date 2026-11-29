@@ -3,6 +3,9 @@
 
 Chèn block có marker vào <project>/AGENTS.md. Chạy lại không nhân đôi.
 Gỡ: xoá mọi thứ giữa hai marker.
+
+Nội dung block được trích từ templates/AGENTS.md.snippet — cùng một nguồn với
+scripts/init-workflow.js, nên repo Tier-1 và Tier-2 không bị lệch câu chữ.
 """
 import argparse
 import os
@@ -10,16 +13,23 @@ import sys
 
 START = "<!-- ka:intake-rule:start -->"
 END = "<!-- ka:intake-rule:end -->"
+SNIPPET = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "templates",
+    "AGENTS.md.snippet",
+)
 
-BLOCK = f"""{START}
-## Intake Rule (always active)
 
-Trước khi implement yêu cầu mới (trừ sửa typo/cosmetic hoặc câu hỏi chỉ đọc), kiểm tra độ đầy đủ nghiệp vụ theo checklist trong skill `ka-intake`:
-
-- Thiếu field nghiệp vụ trọng yếu (làm đổi hành vi, phân quyền, tiền tệ, xoá dữ liệu) → gom hỏi trong **một message duy nhất** (tối đa 1 vòng cho việc nhỏ, 2 vòng cho việc lớn). Không tự suy diễn thay user.
-- Từ khoá thúc giục ("làm ngay", "nhanh lên") KHÔNG tắt câu hỏi nếu thao tác có rủi ro mất dữ liệu / sai tiền / sai quyền, và KHÔNG bao giờ bỏ qua xác nhận Tier 3–4 (`schema`, `ops`) trong `ka-workflow`.
-- Giả định kỹ thuật vô hại (tên biến, cấu trúc nội bộ) hoặc đã có `decisions.json` (`status: "locked"` chưa consume) → thực hiện luôn, không hỏi lại.
-{END}"""
+def load_block() -> str:
+    if not os.path.isfile(SNIPPET):
+        raise SystemExit(f"error: missing snippet: {SNIPPET}")
+    with open(SNIPPET, encoding="utf-8") as fh:
+        text = fh.read()
+    start = text.find(START)
+    end = text.find(END)
+    if start == -1 or end == -1 or end < start:
+        raise SystemExit(f"error: snippet is missing the intake section markers: {SNIPPET}")
+    return text[start : end + len(END)]
 
 
 def main() -> int:
@@ -42,6 +52,8 @@ def main() -> int:
         with open(target, encoding="utf-8") as fh:
             text = fh.read()
 
+    block = load_block()
+
     if START in text:
         if END in text and text.index(START) < text.index(END):
             print(f"already enabled: {target}")
@@ -50,12 +62,12 @@ def main() -> int:
         return 3
 
     if text.strip():
-        new = text.rstrip("\n") + "\n\n" + BLOCK + "\n"
+        new = text.rstrip("\n") + "\n\n" + block + "\n"
     else:
-        new = "# AGENTS.md\n\n" + BLOCK + "\n"
+        new = "# AGENTS.md\n\n" + block + "\n"
 
     if args.dry_run:
-        print(f"would write {target} (+{len(BLOCK.splitlines())} lines)")
+        print(f"would write {target} (+{len(block.splitlines())} lines)")
         return 0
 
     with open(target, "w", encoding="utf-8") as fh:

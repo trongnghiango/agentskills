@@ -186,7 +186,7 @@ export class DrizzleMyEntityRepository
       await db
         .update(myEntities)
         .set(this.mapToUpdate(data)) // mapToUpdate excludes immutable fields like 'id' and 'createdAt'
-        .where(eq(myEntities.id, entity.id));
+        .where(and(eq(myEntities.id, entity.id), eq(myEntities.organizationId, entity.organizationId!)));
       return entity;
     }
     const [inserted] = await db.insert(myEntities).values(data).returning();

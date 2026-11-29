@@ -101,6 +101,12 @@ node "$ROOT/scripts/init-workflow.js" "$TMP/initproj" --profile full >/dev/null 
 check "init-workflow idempotent re-run exits 0" 0 $?
 cnt="$(grep -c 'ka:intake-rule:start' "$TMP/initproj/AGENTS.md")"
 check "AGENTS.md intake block not duplicated" 1 "$cnt"
+cnt="$(grep -c 'ka:git-rule:start' "$TMP/initproj/AGENTS.md")"
+check "AGENTS.md git rule block not duplicated" 1 "$cnt"
+cnt="$(grep -c 'ka:gate-rule:start' "$TMP/initproj/AGENTS.md")"
+check "AGENTS.md gate rule block not duplicated" 1 "$cnt"
+grep -q 'state-manager.js' "$TMP/initproj/AGENTS.md"
+check "AGENTS.md gate rule activates state-manager" 0 $?
 
 echo "state-manager tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

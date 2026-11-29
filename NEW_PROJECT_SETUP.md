@@ -33,4 +33,4 @@ node ~/Repos/github.com/trongnghiango/agentskills/scripts/init-workflow.js . --p
 Lệnh trên tự động:
 1. Chép `state-manager.js` và `workflow.json` (theo profile đã chọn) vào `.agents/`.
 2. Thêm `.agents/memory/` vào `.gitignore`.
-3. Chèn/cập nhật khối quy tắc Intake & Safety vào `AGENTS.md` của dự án (chạy lại nhiều lần không bị nhân đôi).
+3. Chèn/cập nhật 3 khối quy tắc (Intake, Git Guardian, Gate Honesty) vào `AGENTS.md` của dự án (chạy lại nhiều lần không bị nhân đôi).

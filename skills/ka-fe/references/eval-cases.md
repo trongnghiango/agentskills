@@ -1,6 +1,6 @@
 # Eval Cases — ka-fe
 
-`ka-fe` implements React/TanStack UI components, hooks, forms, and component/a11y tests.
+`ka-fe` implements frontend UI work across the repo's existing stack (React/Vue/Svelte/Angular, desktop/mobile), including components, hooks, forms, and component/a11y tests.
 
 ```json
 [

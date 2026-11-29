@@ -14,16 +14,38 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const START = '<!-- ka:intake-rule:start -->';
-const END = '<!-- ka:intake-rule:end -->';
+const SNIPPET_PATH = path.join(ROOT, 'templates', 'AGENTS.md.snippet');
+const SECTIONS = ['intake', 'git', 'gate'];
 
-const INTAKE_BLOCK = `${START}
-## Intake & Safety Rules (always active)
+function readSnippet() {
+  if (!fs.existsSync(SNIPPET_PATH)) {
+    console.error(`❌ Missing AGENTS.md snippet: ${SNIPPET_PATH}`);
+    process.exit(1);
+  }
+  return fs.readFileSync(SNIPPET_PATH, 'utf8');
+}
 
-1. **Requirement Check (\`ka-intake\`)**: Before implementing non-trivial requests, check business completeness (actor, trigger, input, output, success criteria, edge cases, constraints, scope). Ask material gaps in **one batched message**; skip for typos/cosmetic/read-only requests. Never guess destructive, auth, or billing rules even under urgency.
-2. **Git Safety (\`git-guardian\`)**: Inspect \`git status\` before mutating git state; never run \`reset --hard\`, \`push --force\`, \`clean -fd\`, or unprompted branch/commit mutations.
-3. **Language Mirroring**: Keep code, commands, commits, and state payloads in English; reply in the user's prompt language (Vietnamese or English).
-${END}`;
+function snippetSection(snippet, name) {
+  const start = `<!-- ka:${name}-rule:start -->`;
+  const end = `<!-- ka:${name}-rule:end -->`;
+  const s = snippet.indexOf(start);
+  const e = snippet.indexOf(end);
+  if (s === -1 || e === -1 || e < s) {
+    console.error(`❌ Snippet is missing the ${name} section markers`);
+    process.exit(1);
+  }
+  return snippet.slice(s, e + end.length);
+}
+
+// Replace this section between its markers, or append it, leaving the rest of AGENTS.md intact.
+function upsertSection(md, name, block) {
+  const start = `<!-- ka:${name}-rule:start -->`;
+  const end = `<!-- ka:${name}-rule:end -->`;
+  const s = md.indexOf(start);
+  const e = md.indexOf(end);
+  if (s !== -1 && e > s) return `${md.slice(0, s)}${block}${md.slice(e + end.length)}`;
+  return `${md.replace(/\s*$/, '')}\n\n${block}\n`;
+}
 
 function parseArgs(argv) {
   let target = null;
@@ -93,13 +115,8 @@ if (!gi.includes('.agents/memory')) {
 
 const agentsMdPath = path.join(target, 'AGENTS.md');
 let md = fs.existsSync(agentsMdPath) ? fs.readFileSync(agentsMdPath, 'utf8') : '# AGENTS.md\n';
-if (md.includes(START) && md.includes(END)) {
-  const s = md.indexOf(START);
-  const e = md.indexOf(END) + END.length;
-  md = `${md.slice(0, s)}${INTAKE_BLOCK}${md.slice(e)}`;
-} else {
-  md = `${md.replace(/\s*$/, '')}\n\n${INTAKE_BLOCK}\n`;
-}
+const snippet = readSnippet();
+for (const name of SECTIONS) md = upsertSection(md, name, snippetSection(snippet, name));
 fs.writeFileSync(agentsMdPath, md, 'utf8');
 
 console.log(`✅ Initialized Tier-2 (${profile}) workflow runtime in ${target}`);

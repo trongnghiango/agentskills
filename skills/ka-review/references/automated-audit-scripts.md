@@ -18,13 +18,15 @@ vulture src/ --min-confidence 80 2>/dev/null
 ## 2. QUÉT ĐỘ DÀI HÀM (SINGLE SCREEN RULE $\le$ 50 DÒNG)
 
 ```bash
-# Quét tìm các hàm/method dài quá 50 dòng trong TypeScript/Python
-# Sử dụng awk đếm số dòng giữa các dấu ngoặc nhọn hoặc indent
-awk '
-  /{/ { depth++; if (depth==1) { start=NR; line=$0 } }
-  /}/ { depth--; if (depth==0 && (NR-start) > 50) { print FILENAME ":" start " [HÀM DÀI " (NR-start) " DÒNG]: " line } }
-' $(find src/ -name "*.ts" -not -path "*/node_modules/*")
+# TypeScript/JavaScript: đặt trong eslint.config.js nếu repo dùng ESLint 9 (flat config)
+#   rules: { "max-lines-per-function": ["warn", { max: 50 }] }
+npx eslint src --rule 'max-lines-per-function: [warn, 50]'
+
+# Python: PLR0915 = too-many-statements (nếu repo có ruff)
+uvx ruff check src --select PLR0915
 ```
+
+> Đây là rule mức `warn`; chỉ chặn ở CI khi repo đã bật. Repo không có ESLint/ruff thì bỏ qua mục này, đừng thêm tool lạ chỉ để chạy kiểm tra.
 
 ---
 

@@ -248,4 +248,4 @@ If:
 
 ---
 
-*Git Guardian v2.0 — Strict compliance required. No exceptions unless explicitly requested by the user.*
+*Git Guardian v2.2.0 — Strict compliance required. No exceptions unless explicitly requested by the user.*

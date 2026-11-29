@@ -1,0 +1,5 @@
+# Private project terms that must never appear in this shared skill repository.
+# One literal term per line. Blank lines and lines starting with '#' are ignored.
+# Matching is boundary-aware, so "stax" also catches "@stax" and "stax-backend".
+stax
+tax-service-portal

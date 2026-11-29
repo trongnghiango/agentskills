@@ -10,6 +10,7 @@
 | Multi-Tenant Query | `multi-tenant-query.md` | Complex tenant isolation: bypass, shared data, cross-org queries | Medium |
 | Server-Driven UI | `server-driven-ui.md` | API response includes `_actions` based on entity state + user role | High |
 | Transaction Orchestration | `transaction-orchestration.md` | Multiple aggregates modified in 1 transaction with rollback safety | High |
+| Pure FSM Engine | `pure-fsm-engine.md` | Deterministic state transitions with zero I/O (order/payment lifecycles) | Medium |
 
 ## How to Use
 
