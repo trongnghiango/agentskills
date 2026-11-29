@@ -17,4 +17,5 @@
 - **ka-test**: TDD coach & QA architect enforcing RED → GREEN verification at the fastest effective test layer.
 - **ka-debug**: 5-phase systematic debugger (reproduce → minimize → hypothesis → root-cause fix + regression test + optional SEV1/2 postmortem).
 - **ka-review**: pragmatic, architecture-aware diff reviewer focusing on real bugs, authz/IDOR/security, SQL/N+1 performance, and dead code.
+- **ka-verify**: generates and maintains a project-local verification skill plus feature map, so "it works" means a driven real surface with surviving evidence, not a proxy.
 - **git-guardian**: git safety layer protecting uncommitted work and preventing destructive history/branch accidents across both PR-based and trunk-based repos.

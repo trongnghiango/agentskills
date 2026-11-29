@@ -10,10 +10,10 @@ This file guides AI coding agents (DeepSeek Harness, Claude Code, Codex, Antigra
 2. **Two-Tier Adaptive Execution**:
    - **Tier 1 — Zero-Setup (Default)**: When `.agents/scripts/state-manager.js` is absent, every skill runs standalone using native repo tools and direct chat confirmations for high-risk actions.
    - **Tier 2 — Enforced Runtime (Opt-in)**: When initialized via `node scripts/init-workflow.js <repo> [--profile lite|full]`, `ka-workflow` / `ka-plan` / `ka-test` enforce per-feature state (`--feature <slug>`), script-executed RED/GREEN tests (`state-manager.js test`), and `--approved-by-user` audit logs.
-3. **13 Focused Skills (Zero Alias Clutter)**:
+3. **Focused Skills (Zero Alias Clutter)**:
    - *Orchestration & Discovery*: `ka-intake`, `ka-plan`, `ka-workflow`, `ka-handoff`
    - *Implementation*: `ka-be`, `ka-fe`, `ka-db-schema`, `ka-contract`, `ka-ops`
-   - *Quality, Debugging & Safety*: `ka-test`, `ka-debug`, `ka-review`, `git-guardian`
+   - *Quality, Verification, Debugging & Safety*: `ka-test`, `ka-verify`, `ka-debug`, `ka-review`, `git-guardian`
 4. **Language Contract**: Internal reasoning, commands, code, commits, and JSON state run in English; user-facing questions, confirmations, and summaries mirror the user's input language (Vietnamese or English). Reference: `standards/ENGINEERING_PRINCIPLES.md`.
 
 ---

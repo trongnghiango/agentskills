@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng bộ Skill `ka-*` cho dự án mới
 
-Bộ 13 skill `ka-*` tự chứa 100% bên trong thư mục `skills/` và hoạt động theo **2 mức độ linh hoạt** tuỳ nhu cầu dự án.
+Bộ 14 skill `ka-*` tự chứa 100% bên trong thư mục `skills/` và hoạt động theo **2 mức độ linh hoạt** tuỳ nhu cầu dự án.
 
 ---
 

@@ -1,6 +1,6 @@
 # Ka Skills — Bộ Skill Đa Năng & Tự Thích Nghi Cho Dự Án CNTT
 
-Bộ 13 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI coding agents (DeepSeek Harness, Claude Code, Codex, Antigravity...). Thiết kế theo nguyên tắc **Đơn giản mặc định — Chặt chẽ khi cần — Đi theo stack của dự án (Follow-the-Repo)**.
+Bộ 14 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI coding agents (DeepSeek Harness, Claude Code, Codex, Antigravity...). Thiết kế theo nguyên tắc **Đơn giản mặc định — Chặt chẽ khi cần — Đi theo stack của dự án (Follow-the-Repo)**.
 
 ---
 
@@ -13,7 +13,7 @@ Bộ 13 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI codi
 
 ---
 
-## 2. Danh mục 13 Skills (Gọn, không trùng lặp, gọi lẻ hoặc phối hợp đều được)
+## 2. Danh mục 14 Skills (Gọn, không trùng lặp, gọi lẻ hoặc phối hợp đều được)
 
 ### Nhóm Điều phối & Tư duy
 | Skill | Vai trò |
@@ -32,12 +32,13 @@ Bộ 13 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI codi
 | `ka-contract` | Thiết kế & kiểm chứng hợp đồng API (OpenAPI, Zod, Pydantic, GraphQL, gRPC/Protobuf), sinh typed client và bắt breaking change. |
 | `ka-ops` | DevOps & SRE (Docker, Compose, K8s/Helm, Terraform, GitHub Actions/GitLab CI, release/rollback, observability); tự dừng yêu cầu xác nhận môi trường + kế hoạch rollback trước khi chạm live. |
 
-### Nhóm Chất lượng, Chẩn đoán & An toàn
+### Nhóm Chất lượng, Kiểm chứng, Chẩn đoán & An toàn
 | Skill | Vai trò |
 |---|---|
 | `ka-test` | TDD coach & QA architect: bắt buộc chứng kiến test fail đúng lý do trước khi viết code pass (`RED → GREEN`), ưu tiên tầng test nhanh nhất. |
 | `ka-debug` | Debugger có kỷ luật 5 pha: tái hiện lỗi → thu hẹp → kiểm chứng giả thuyết → sửa tận gốc + để lại regression test (+ mẫu Postmortem cho sự cố lớn). |
 | `ka-review` | Review diff/PR thực dụng theo đúng kiến trúc của repo: bắt lỗi logic, bảo mật/IDOR, N+1/hiệu năng, dead code — không bắt bẻ giáo điều. |
+| `ka-verify` | Sinh skill kiểm chứng cục bộ: phỏng vấn repo, viết Launch/Doctor/Drive/Evidence/Cleanup + feature map, rồi tự chạy một journey thật trước khi bàn giao. |
 | `git-guardian` | Lớp an toàn Git: bảo vệ công việc chưa commit, phân loại rủi ro lệnh, linh hoạt cho cả repo làm nhánh PR lẫn repo trunk-based nhỏ gọn. |
 
 ---
