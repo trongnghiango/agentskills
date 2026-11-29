@@ -1,6 +1,6 @@
 # Ka Skills — Bộ Skill Đa Năng & Tự Thích Nghi Cho Dự Án CNTT
 
-Bộ 14 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI coding agents (DeepSeek Harness, Claude Code, Codex, Antigravity...). Thiết kế theo nguyên tắc **Đơn giản mặc định — Chặt chẽ khi cần — Đi theo stack của dự án (Follow-the-Repo)**.
+Bộ 15 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI coding agents (DeepSeek Harness, Claude Code, Codex, Antigravity...). Thiết kế theo nguyên tắc **Đơn giản mặc định — Chặt chẽ khi cần — Đi theo stack của dự án (Follow-the-Repo)**.
 
 ---
 
@@ -13,7 +13,7 @@ Bộ 14 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI codi
 
 ---
 
-## 2. Danh mục 14 Skills (Gọn, không trùng lặp, gọi lẻ hoặc phối hợp đều được)
+## 2. Danh mục 15 Skills (Gọn, không trùng lặp, gọi lẻ hoặc phối hợp đều được)
 
 ### Nhóm Điều phối & Tư duy
 | Skill | Vai trò |
@@ -39,6 +39,7 @@ Bộ 14 skill chuẩn [agentskills.io](https://agentskills.io) dành cho AI codi
 | `ka-debug` | Debugger có kỷ luật 5 pha: tái hiện lỗi → thu hẹp → kiểm chứng giả thuyết → sửa tận gốc + để lại regression test (+ mẫu Postmortem cho sự cố lớn). |
 | `ka-review` | Review diff/PR thực dụng theo đúng kiến trúc của repo: bắt lỗi logic, bảo mật/IDOR, N+1/hiệu năng, dead code — không bắt bẻ giáo điều. |
 | `ka-verify` | Sinh skill kiểm chứng cục bộ: phỏng vấn repo, viết Launch/Doctor/Drive/Evidence/Cleanup + feature map, rồi tự chạy một journey thật trước khi bàn giao. |
+| `ka-pr` | Vòng đời PR: mở PR dễ review, đọc log CI đỏ và sửa tối thiểu, resolve merge conflict có kiểm chứng, phân loại & xử lý review comment; luôn tuân `git-guardian`. |
 | `git-guardian` | Lớp an toàn Git: bảo vệ công việc chưa commit, phân loại rủi ro lệnh, linh hoạt cho cả repo làm nhánh PR lẫn repo trunk-based nhỏ gọn. |
 
 ---

@@ -1,6 +1,6 @@
 ---
 name: git-guardian
-description: "Git safety layer. MANDATORY before ANY git command (commit, push, branch, merge, rebase, stash, checkout, reset) or conflict resolution: branch protection, safe checkouts, commit policy, disaster prevention. Triggers: git, commit, branch, push, pull, merge, conflict, xung đột, rebase, stash, worktree, diff, tạo nhánh, đẩy code, kéo code, gộp nhánh. Do NOT use for non-git tasks."
+description: "Git safety layer. MANDATORY before ANY git command (commit, push, branch, merge, rebase, stash, checkout, reset): branch protection, safe checkouts, commit policy, disaster prevention. Triggers: git, commit, branch, push, pull, merge, rebase, stash, worktree, diff, tạo nhánh, đẩy code, kéo code, gộp nhánh. Do NOT use for PR conflict resolution (ka-pr) hay pull request (ka-pr)."
 license: Proprietary - internal ka-team use only
 compatibility: Host-agnostic. Enforces git safety rules across all git operations.
 metadata:
