@@ -1,21 +1,13 @@
 ---
 name: git-guardian
-description: >
-  Git safety and operations layer for AI Agents. Enforces repository safety,
-  branch protection, safe checkouts/commits, and disaster prevention.
-  MANDATORY before executing ANY git command (git status, add, commit, push,
-  checkout, rebase, reset, stash, merge). Triggers on git keywords (English:
-  commit, branch, push, pull, merge, rebase, stash, worktree, git log, git diff;
-  Vietnamese: commit, tạo nhánh, đổi branch, đẩy code, kéo code, gộp nhánh).
-  Violation of these rules is classified as a critical operational failure.
+description: "Git safety layer. MANDATORY before ANY git command (status, add, commit, push, checkout, rebase, reset, stash, merge): branch protection, safe checkouts, commit policy, disaster prevention. Triggers: git, commit, branch, push, pull, merge, rebase, stash, worktree, diff, tạo nhánh, đẩy code, kéo code, gộp nhánh. Do NOT use for non-git tasks."
 license: Proprietary - internal ka-team use only
-compatibility: Designed for Claude Code. Enforces git safety rules across all git operations.
+compatibility: Host-agnostic. Enforces git safety rules across all git operations.
 metadata:
-  version: "2.0.0"
+  version: "2.2.0"
   risk: low
   source: custom-ka-team
 user-invocable: false
-allowed-tools: Bash(git:*) Read
 ---
 
 # Git Guardian — Standard Operating Procedure
@@ -23,7 +15,7 @@ allowed-tools: Bash(git:*) Read
 > **Supreme Principle**: Repository safety precedes task completion.
 > Preserving the user's uncommitted work precedes saving time.
 
-> **Language & Interaction Policy**: Autonomous execution, risk classification, and git commands run strictly in English. When prompting the user (dirty repository warning, commit confirmation, error recovery reporting, post-flight status), ALWAYS communicate in the user's prompt language (defaulting to Vietnamese when the user prompts in Vietnamese). Reference: `standards/LANGUAGE_AND_INTERACTION_STANDARD.md`.
+> **Language & Interaction Policy**: Autonomous execution, risk classification, and git commands run strictly in English. When prompting the user (dirty repository warning, commit confirmation, error recovery reporting, post-flight status), ALWAYS communicate in the user's prompt language (defaulting to Vietnamese when the user prompts in Vietnamese).
 
 ---
 
@@ -156,7 +148,7 @@ chore/*
 hotfix/*
 ```
 
-**FORBIDDEN branches — Never operate directly without explicit user override:**
+**Protected branches — Require awareness before direct commits:**
 ```
 main
 master
@@ -166,7 +158,8 @@ prod
 staging
 ```
 
-If currently on `main` or `master`: **STOP** — alert the user immediately.
+- **Team / Multi-branch repos**: If currently on `main`/`master` or `release/*`, **STOP** and ask whether to create a working branch (`feature/*`, `fix/*`, `chore/*`) or work directly on `main`.
+- **Solo / Trunk-based / Small repos** (only `main` exists and no PR workflow): Ask **once per session** if the user hasn't already instructed committing on `main`; once confirmed, proceed without re-blocking every step.
 
 ---
 
@@ -221,21 +214,11 @@ Step 5: Await user instructions.
 
 ---
 
-## 9. Post-flight Report (ALWAYS run after task completion)
+## 9. Post-flight Report (Proportional)
 
-```bash
-git status
-git diff --stat HEAD
-```
-
-Report to the user in their language:
-```
-✅ Modified files: [list]
-✅ Created files: [list]
-✅ Deleted files: [list]
-⚠️  Unstaged changes: [if any]
-📌 Staged uncommitted changes: [if any]
-```
+Run `git status` and `git diff --stat HEAD` after mutating files or git state:
+- **Small / single-task edits**: Report concisely in 1–2 lines (branch, modified/created files, uncommitted status).
+- **Multi-file or git workflow operations**: Provide the structured breakdown (`Modified`, `Created`, `Deleted`, `Staged/Unstaged`).
 
 **Never hide or silence file changes.**
 

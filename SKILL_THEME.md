@@ -1,25 +1,20 @@
-# Unified Skill Themes
+# Unified Skill Architecture (v7.0)
 
-## Orchestration Layer
-- **ka-workflow**: master lifecycle orchestrator; tracks feature state via `.agents/scripts/state-manager.js`; delegates design to `ka-plan` and execution to `ka-execute`.
-- **ka-execute**: pure execution router; validates options against `references/option-schemas.md`, applies risk‑tiered confirmation, forwards to worker skills.
-- **ka-plan**: design facilitator; produces locked decision handoff (`.agents/memory/decisions.json`); never writes executable code.
+## 1. Discovery, Design & Orchestration
+- **ka-intake**: checks business requirement completeness before implementation; batches material questions once and enforces a safety floor on destructive/auth/billing requests.
+- **ka-plan**: facilitates proportional technical reasoning (Explore / Quick / Design / Architecture) adapted to the repo's real stack; works standalone (Tier 1) or locks `.agents/memory/decisions.json` (Tier 2).
+- **ka-workflow**: coordinates multi-step features and enforces Risk Tiers 1–4 across workers; runs in zero-setup chat mode (Tier 1) or mechanical `state-manager.js` mode (Tier 2).
+- **ka-handoff**: packages concise repo state, verification status, and next actions into `docs/handoff/` between sessions.
 
-Integration: `ka-workflow` → design stage → `ka-plan`; on completion `ka-workflow` → build stage → `ka-execute`; `ka-execute` reads locked decision, then routes to appropriate worker skill.
+## 2. Stack-Adaptive Implementation Workers (Follow-the-Repo)
+- **ka-be**: polyglot backend engineer (matches existing MVC/modular/serverless layout, or applies Ports & Adapters when domain complexity warrants).
+- **ka-fe**: universal frontend/UI engineer (adapts to the repo's router, query/state library, and UI kit; enforces Loading/Empty/Error UX, WCAG 2.2 AA a11y, and component tests).
+- **ka-db-schema**: database schema & zero-downtime migration architect across SQL engines and ORMs; self-enforces confirmation before destructive or live DB changes.
+- **ka-contract**: API contract designer & verifier (OpenAPI, Zod, Pydantic, GraphQL, gRPC/Protobuf) with breaking-change and drift checks.
+- **ka-ops**: DevOps, CI/CD & SRE engineer (Docker, Compose, K8s/Helm, Terraform, CI pipelines, release/rollback, observability); self-enforces typed confirmation + rollback plan before mutating live environments.
 
-## Worker Layer
-- **ka-be**: backend implementation skill.
-- **ka-fe**: frontend UI implementation skill.
-- **ka-db-schema**: database schema design skill.
-- **ka-test**: testing skill.
-- **ka-ops**: operations / deployment skill.
-
-Integration: `ka-execute` routes actions (`backend`, `frontend`, `schema`, `test`, `ops`) to corresponding worker skill.
-
-## Utility Layer
-- **ka-intake**: requirement completeness checker; always active, loads checklist, and batches clarifying questions.
-- **ka-contract**: contract-first designer for API specifications (OpenAPI) and client validations (Zod/Orval).
-- **ka-review**: code and architecture compliance auditor; scans changes, checks domain leak, and tenant isolation constraints.
-- **git-guardian**: git safety layer; enforces branch policies, safe checkouts/commits, and disaster recovery protocol.
-
-All skills expose `metadata` (version, risk, source) and declare `allowed-tools` per spec at https://agentskills.io/specification.
+## 3. Quality, Diagnostics & Git Safety
+- **ka-test**: TDD coach & QA architect enforcing RED → GREEN verification at the fastest effective test layer.
+- **ka-debug**: 5-phase systematic debugger (reproduce → minimize → hypothesis → root-cause fix + regression test + optional SEV1/2 postmortem).
+- **ka-review**: pragmatic, architecture-aware diff reviewer focusing on real bugs, authz/IDOR/security, SQL/N+1 performance, and dead code.
+- **git-guardian**: git safety layer protecting uncommitted work and preventing destructive history/branch accidents across both PR-based and trunk-based repos.

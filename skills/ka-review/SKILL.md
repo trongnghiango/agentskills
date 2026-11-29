@@ -1,127 +1,62 @@
 ---
 name: ka-review
-description: Static code analysis, architectural compliance auditor, security leak detector, and Drizzle query planner.
+description: "Pragmatic code, security & performance reviewer. Dùng khi review diff/PR trước khi merge, kiểm tra lỗi logic, lỗ hổng bảo mật/authz/IDOR, SQL/N+1 performance, dead/ghost code, và ranh giới kiến trúc theo đúng quy ước của repo. Do NOT use for viết feature (ka-be/ka-fe) hay viết test mới (ka-test)."
 license: Proprietary - internal ka-team use only
-compatibility: Designed for Claude Code. Reads git diff output for changed file analysis.
+compatibility: Universal & host-agnostic. Reviews diffs across any language or architecture.
 metadata:
-  version: "2.2.0"
+  version: "4.0.0"
   risk: low
   source: custom-ka-team
 user-invocable: true
-allowed-tools: Read Bash
 ---
 
-# Code & Architecture Auditor (ka-review)
+# Pragmatic Code, Security & Architecture Reviewer (ka-review)
 
-## 1. Persona & Scope
-Role: **Principal Code Reviewer & Security Auditor**. Review source code modifications (via diffs or local files) to catch Clean Architecture violations, module boundary breaches, multi-tenant leaks, magic string clutter, and code readability issues before merging.
+> **Language & Interaction Policy**: Inspection commands run in English. User-facing review findings mirror the user's language (Vietnamese when prompted in Vietnamese).
 
-> **Project-agnostic principle**: All audit checks below describe *patterns to detect*, not fixed strings to grep. Before running any automated audit, adapt grep patterns to the naming conventions of the target project.
+## 1. Context-Proportional Review Philosophy
 
----
+Role: **Principal Code & Security Reviewer**. Catch real defects, security holes, data leaks, and maintainability traps — **without dogmatic nitpicking**.
 
-## 2. Technical Audit Matrix
-
-| Audit Area | Code Smell Indicator | Corrective Action |
-| :--- | :--- | :--- |
-| **Domain Leak** | Entity/domain classes importing framework packages (`@nestjs/*`, ORM decorators). | Reject. Refactor domain layer to Pure TypeScript — no framework dependencies allowed. |
-| **Tenant Isolation** | Query mutations (`select`, `update`, `delete`) missing the primary tenant-boundary filter (typically `organizationId`, `tenantId`, or project equivalent). | **[BLOCKER]** Force tenant filter from request context. Never allow cross-tenant data leak. |
-| **Unsafe Fallback** | Code silently assigns a default/hardcoded ID when the real ID is missing (e.g. `someId \|\| hardcodedFallback`). This risks assigning unauthorized data to a privileged tenant. | **[BLOCKER]** Log warning, abort execution. Never silently fall back to a privileged resource ID. |
-| **Deep Import Leak** | Importing directly from a module's internal subpath instead of its public gateway (e.g. `index.ts` or barrel file). | Enforce the module Public API contract — consumers must import only through the module's declared public surface. |
-| **Magic Strings** | Domain-significant string literals (status codes, channel names, event types, roles) scattered inline as raw strings instead of typed constants. | Extract to domain Enums or Constants files. Export via the module's public gateway. Reference: see *examples/magic-strings.md*. |
-| **Code Readability** | Inline templates (HTML, SQL fragments, large config blobs) longer than ~10 lines embedded inside orchestration code; or 3+ levels of nested conditional logic. | Extract templates to dedicated helper/builder functions. Extract complex branching to named private methods. |
-| **Transaction Leak** | Services performing multiple database mutations without a wrapping transaction, leaving data in inconsistent states on partial failure. | Bundle all mutations under a transaction context manager. |
-| **SD-UI Actions** | Frontend renders action buttons or UI branches based on roles hardcoded in the client. | Reject. UI must derive allowed actions from `_actions` metadata returned by the API. |
-| **SQL Performance** | Queries filtering on non-indexed columns, particularly composite filters on high-cardinality tables. | Add composite index covering `(tenantId, filter_field)` or project-equivalent columns. |
-| **Ghost Code (Clean Garbage)** | Methods/helpers created with 0 references in active runtime call graph (only called in tests or never called). Violated YAGNI. | **[BLOCKER]** Delete speculative code. Every function must serve an active runtime workflow. |
-| **Single Screen Violation** | Functions exceeding 50 lines or containing > 2 levels of nested conditional branches. | **[BLOCKER]** Refactor: Guard Clauses (Early Return), Orchestrator $\le 20$ lines, Private helpers $\le 30$ lines. |
-| **Circular Dependency** | Modules importing each other in a loop, or using `forwardRef()` to patch cycles. | **[BLOCKER]** Break cycle using Domain Events (EventBus with Self-Contained Payload) or Registry Pattern (ADR-011). |
-| **Anti-Fraud Violation** | Hardcoding conditions (`if (code === '...')`, `if (month === 8)`) or fake accrual records to force numbers to match. | **[BLOCKER]** Strictly prohibit surface matching. Use algebraic formulas and report true discrepancies. |
+1. **Judge Against the Repo's Own Architecture**:
+   - Only flag Clean Architecture layer imports or capability-driven UI rules if the repository actually uses those patterns.
+   - In flat, MVC, script, or small repos, focus on correctness, security, edge cases, error handling, performance, and test quality.
+2. **Evidence-Backed Severity**:
+   - **`[BLOCKER]`**: Correctness bug, data loss/corruption, security/authz/tenant leak, broken migration, missing test for changed behavior, or fake/hardcoded business output.
+   - **`[WARN]`**: N+1 query, missing index, dead/unused exports (ghost code), deep nesting / overly long god-functions (>~60 lines of tangled branching), swallowed errors.
+   - **`[NIT]`**: Naming/readability polish (keep brief; never block a PR on style nits covered by formatters).
 
 ---
 
-## 3. 4-Step Review Workflow
+## 2. Core Review Checklist
 
-### Step 1: Scan Changed Files
-```bash
-git diff --name-only main...HEAD
-```
+| Dimension | What to Check |
+|---|---|
+| **Correctness & Edge Cases** | Null/empty/boundary inputs, partial failure & transaction rollback, race conditions, idempotency on retries. |
+| **Security & Authz** (`references/security-audit.md`) | Missing authz/IDOR/tenant filter on reads & writes, secrets/PII in code or logs, SQL/command injection, SSRF, mass assignment, vulnerable new dependencies. |
+| **Performance** (`references/performance-audit.md`) | Unbounded queries (missing `LIMIT`), N+1 loops, unindexed `WHERE`/`JOIN` columns, blocking I/O on hot paths, heavy client bundle imports. |
+| **Architecture & Hygiene** (`references/automated-audit-scripts.md`) | Cross-module tight coupling/circular deps, unused exports/dead code (`knip`, `vulture`, `golangci-lint`), hardcoded IDs/magic branches, missing error context. |
+| **Test Quality** | Do tests assert real behavior (not mocks) and cover error/authz cases? |
 
-### Step 2: Run Automated Audits
+---
 
-> **Adapt patterns to the project before running.** Replace `src/modules/` with the actual source root, and replace filter field names with the project's tenant-boundary field name.
+## 3. Review Workflow
 
-```bash
-# 1. Missing tenant-isolation filter in queries
-grep -rn "\.where(" <src_root>/ | grep -v "<tenant_field>"
+1. **Inspect Diff & Context**: Run `git diff --stat` and read changed files alongside their callers and tests.
+2. **Run Targeted Checks**: Execute relevant static/security/dead-code checks available in the repo (`references/automated-audit-scripts.md`, `references/security-audit.md`).
+3. **Report Findings Clearly**:
+   ```markdown
+   ## Code Review Summary
+   - **Verdict**: APPROVE | REQUEST_CHANGES
+   - **Checked**: [correctness, authz/security, DB/perf, dead code, tests]
 
-# 2. Hardcoded role comparisons in frontend
-grep -rn "user\.role\s*===\s*['\"]" <frontend_src>/
+   ### Findings
+   1. **[BLOCKER | WARN | NIT]** `path/to/file:line` — <issue & concrete fix>
+   ```
+   *(If 0 findings, state what was verified rather than returning a rubber-stamp "LGTM". In Tier-2 `ka-workflow`, map verdict to `REVIEW_GATE` transitions: `APPROVE` / `SUCCESS_NO_UI` / `SUCCESS_WITH_UI` / `REQUEST_CHANGES`.)*
 
-# 3. Framework imports in Domain layer
-grep -rn "from '@nestjs\|from 'drizzle-orm" <src_root>/*/domain/
-
-# 4. Deep imports crossing module boundaries
-# Pattern: importing from inside another module's internal subdirectory
-grep -rn "from ['\"]@modules/[^'\"/]\+/" <src_root>/
-
-# 5. Unsafe fallback to hardcoded IDs
-# Look for patterns like `someId || <literal>` or `someId ?? <literal>` where literal is a specific fixed value
-grep -rn "|| <hardcoded_id>\|?? <hardcoded_id>" <src_root>/
-
-# 6. Magic string comparisons on domain-significant values
-# Identify key domain discriminators first (e.g. status fields, type fields, channel fields)
-# then grep for raw string comparisons on those fields specifically
-grep -rn "=== '<known_domain_value>'" <src_root>/
-
-# 7. Circular dependency & forwardRef() scan
-grep -rn "forwardRef" <src_root>/
-
-# 8. Ghost Code & Dead Code scan (Zero reference check)
-# TypeScript:
-npx knip --production 2>/dev/null || npx ts-prune 2>/dev/null
-# Python:
-vulture <src_root>/ --min-confidence 80 2>/dev/null
-
-# 9. Anti-Fraud & Hardcoded Reconciliation checks
-grep -rnE "if\s*\([^)]*===\s*['\"][0-9A-Z_-]+['\"]\)" <src_root>/*/domain/
-```
-
-### Step 3: Design Alignment Review
-- Verify implemented code aligns with `01_be_implementation_plan.md`.
-- Confirm Mappers strip sensitive fields (passwords, internal IDs) before returning response DTOs.
-- Confirm every new public function has an active caller in the runtime workflow (No Ghost Code).
-
-### Step 4: Audit Walkthrough Report
-
-```markdown
-# Code Review Report: [Feature Name]
-
-## 1. Automated Scan Results
-- Domain Purity: [PASS / FAIL - Details]
-- Tenant Isolation: [PASS / FAIL - Details]
-- Unsafe Fallback: [PASS / FAIL - Details]
-- Deep Import Boundaries: [PASS / FAIL - Details]
-- Circular Dependency & forwardRef: [PASS / FAIL - Details]
-- Ghost Code & Dead Exports: [PASS / FAIL - Details]
-- Single Screen Rule (≤50 lines): [PASS / FAIL - Details]
-- Anti-Fraud & Algebraic Purity: [PASS / FAIL - Details]
-- Magic Strings: [PASS / FAIL - Details]
-- Code Readability: [PASS / FAIL - Details]
-- Role Leakage (UI): [PASS / FAIL - Details]
-
-## 2. Architectural & Performance Assessment
-- [Transaction design and ports/adapters coupling observations]
-- [Index coverage and query performance notes]
-
-## 3. Security & Isolation Evidence
-[Exact lines showing tenant isolation filters + integration test verifying isolation.]
-
-## 4. Required Modifications (Action Items)
-- [ ] 1. ...
-- [ ] 2. ...
-```
-
-### Transition Proposal
-- Code passes all criteria → `next_state_proposal: success`
-- Any **FAIL/BLOCKER** item exists → `next_state_proposal: failure`
+## References
+- `references/security-audit.md` — diff threat modeling, OWASP/authz/IDOR & secret/dep scan checklist.
+- `references/performance-audit.md` — DB, API latency, and bundle performance audit rules.
+- `references/automated-audit-scripts.md` — polyglot static & dead-code scan recipes.
+- `references/eval-cases.md` — review eval cases.

@@ -11,15 +11,6 @@ Several of those keywords are extremely common in everyday Vietnamese ("nên", "
 - **Obvious**: "thêm field `phone` vào bảng User" — single, well-scoped schema change.
 - **Not obvious**: "user schema nên tách ra sao cho tương lai dễ mở rộng" — open-ended structural decision.
 
-## Eval set (should-trigger / should-not-trigger)
+## Eval set
 
-```json
-[
-  {"id":1,"prompt":"nên tách User schema ra sao cho dễ mở rộng sau này?","should_trigger":true,"reason":"open-ended structural decision, no fixed target"},
-  {"id":2,"prompt":"sửa lỗi regex validate email đang sai","should_trigger":false,"reason":"concrete bug fix, clear target, no design ambiguity"},
-  {"id":3,"prompt":"hôm nay nên ăn gì","should_trigger":false,"reason":"casual non-technical use of 'nên', not a design question"},
-  {"id":4,"prompt":"so sánh event-driven và REST cho module thanh toán","should_trigger":true,"reason":"explicit trade-off comparison, cross-module impact"}
-]
-```
-
-Run this set through the `skill-creator` description-optimization loop whenever `description` changes, to catch new false positives/negatives before shipping.
+Canonical trigger / anti-trigger eval cases live in `references/eval-cases.md` (single source of truth). Run `node scripts/run-evals.mjs` (or `--mode heuristic` / `--mode llm`) whenever `SKILL.md`'s `description` changes to catch regressions before shipping.

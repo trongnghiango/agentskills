@@ -1,16 +1,14 @@
 # GLOBAL TECH BENCHMARKS & ARCHITECTURAL PATTERNS
-> Đúc kết các mẫu kiến trúc và mỹ cảm kỹ thuật từ các công ty công nghệ hàng đầu thế giới để áp dụng vào các dự án Clean Architecture.
+> Đúc kết các mẫu kiến trúc từ các hệ thống kỹ thuật lớn. **Áp dụng tỉ lệ theo bài toán thực tế (Proportional Application)**: chỉ bật các cơ chế hạng nặng bên dưới khi miền nghiệp vụ thực sự cần, tránh over-engineering cho CRUD thông thường.
 
 ---
 
-## 1. STRIPE: TOÀN VẸN TÀI CHÍNH & IDEMPOTENCY TUYỆT ĐỐI
-- **Nguyên lý Sổ cái Bất biến (Append-Only Ledger)**:
-  - Tuyệt đối không bao giờ cập nhật (`UPDATE`) số dư trực tiếp.
-  - Mọi giao dịch là một bút toán tăng/giảm độc lập. Số dư là tổng tích lũy của toàn bộ sự kiện.
-  - **Zero Ghost Transactions**: CSDL chỉ phản ánh đúng chứng từ có thực, không tự sinh bút toán ảo để bù tiền chênh lệch.
-- **Idempotency Key Protocol**:
-  - Mọi API thay đổi trạng thái (POST/PUT/PATCH) bắt buộc hỗ trợ header `Idempotency-Key` (hoặc `requestId`).
-  - Sử dụng Cache/DB lưu kết quả theo key trong 24h. Nếu client gửi lại cùng key do mạng chập chờn, trả về ngay kết quả cũ mà không thực hiện lại logic.
+## 1. TÀI CHÍNH / THANH TOÁN / ĐƠN HÀNG (STRIPE PATTERN — Chỉ áp cho miền tiền tệ & giao dịch nhạy cảm)
+- **Nguyên lý Sổ cái Bất biến (Append-Only Ledger)** *(khi làm ví, kế toán, thanh toán, đối soát)*:
+  - Không cập nhật (`UPDATE`) đè mất lịch sử số dư; ghi nhận qua các bút toán/sự kiện bất biến.
+  - **Zero Ghost Transactions**: CSDL chỉ phản ánh chứng từ có thực, không tự sinh bút toán ảo để ép khớp số.
+- **Idempotency Key Protocol** *(khi làm thanh toán, đặt hàng, webhook, tiến trình dễ bị retry trùng)*:
+  - Hỗ trợ `Idempotency-Key` (hoặc `requestId` / unique constraint) cho các mutation không tự lũy đẳng (non-idempotent) để bấm đúp hoặc retry mạng không tạo 2 giao dịch. *(Không bắt buộc cho CRUD cập nhật thông tin hồ sơ thông thường vốn đã idempotent).* chập chờn, trả về ngay kết quả cũ mà không thực hiện lại logic.
 
 ---
 

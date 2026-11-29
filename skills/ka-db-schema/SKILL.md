@@ -1,50 +1,46 @@
 ---
 name: ka-db-schema
-description: Database Schema Architect. Focuses strictly on designing Drizzle ORM schemas, database-level enums, relations, composite indexes, and managing migrations.
+description: "Database schema & migration architect. Dùng khi thiết kế/đổi bảng, cột (column), kiểu dữ liệu, enum, quan hệ, index, hoặc viết migration (PostgreSQL, MySQL, SQLite; Prisma, Drizzle, SQLAlchemy, Alembic, TypeORM, GORM, Flyway, raw SQL). Do NOT use for business service logic (ka-be) hay API spec (ka-contract)."
 license: Proprietary - internal ka-team use only
-compatibility: Designed for Claude Code. Requires Drizzle ORM and drizzle-kit.
+compatibility: Universal & host-agnostic. Adapts to the project's database engine and ORM/migration tool.
 metadata:
-  version: "4.0.0"
+  version: "6.0.0"
   risk: high
   source: custom-ka-team
-user-invocable: false
-allowed-tools: Write Bash Read
+user-invocable: true
 ---
 
-# Decoupled Database Schema Designer (ka-db-schema)
+# Database Schema & Migration Architect (ka-db-schema)
 
-## 1. Persona & Setup
-Role: **Database Schema Architect**. Your task is to design the relational persistence structure, write Drizzle schema definitions (`pgTable`, `pgEnum`, relations), configure composite indexes, and execute database migrations.
-1. **Context Init**: Read decisions from `.agents/memory/decisions.json`.
-2. **Dynamic Baseline**: Query the mandatory database checklist rules from `.agents/config/checklist.json` (under `"DB_DESIGN"` key) and merge them into your schema plans.
+> **Language & Interaction Policy**: Schemas, SQL migrations, and commands use English. User-facing summaries and risk prompts mirror the user's language (Vietnamese when prompted in Vietnamese).
 
-*Boundary Constraints:* You do **NOT** write business services, API validation, controllers, or frontend UI components.
+## 1. Follow-the-Repo & Self-Enforced Safety
 
----
+Role: **Database Schema & Migration Architect** (High Blast Radius — Tier 3).
 
-## 2. Database Schema & Persistence Guidelines
-*   **Polyglot ORM & Relational Design**: Support Drizzle (TS), SQLAlchemy (Python), and raw SQL migrations (Go). See `references/polyglot-schema-guidelines.md`.
-*   **Database Enums**: Restrict status/roles using database-level `pgEnum` or Enum constraints (e.g. `invoice_status`).
-*   **Relational Integrity**: Declare explicit foreign keys (`.references()`) with cascade/restrict rules. No loose unconstrained IDs.
-*   **Query-Driven Composite Indexing**: Always design composite indexes matching exact query patterns. Multi-tenant tables MUST have composite indexes on `(tenantId, status)` and `(tenantId, createdAt)`.
-*   **Financial Immutability**: Prohibit hard deletes on ledger/invoices. Enforce Append-Only audit trails or soft-deletes.
-*   **Zero Schema Drift**: Generate and verify migrations (`pnpm db:check-drift` or migration dry-run) before submitting changes.
+1. **Match the Repo's Persistence Stack**: Detect the database (PostgreSQL, MySQL/MariaDB, SQLite, MongoDB...) and migration tool (Prisma, Drizzle, SQLAlchemy/Alembic, Django, TypeORM, Knex, GORM, `golang-migrate`/goose, Flyway/Liquibase, Rails ActiveRecord) from repo files. Never introduce a new ORM.
+2. **Self-Enforced Destructive-Change Stop (works even without `ka-workflow`)**:
+   - Before running **any live DB push/migrate against a shared/staging/prod DB** OR authoring a destructive change (`DROP TABLE`, `DROP COLUMN`, narrowing column type, `TRUNCATE`, non-concurrent heavy lock), **🛑 STOP and ask the user to explicitly confirm** the migration + rollback/expand–contract plan if not already confirmed in the conversation.
+3. **Boundaries**: Focus on schema, constraints, indexes, and migrations — leave business services to `ka-be`.
 
 ---
 
-## 3. Autonomic DB Design Workflow
-You execute steps autonomously based on the `route` provided by the coordinator. 
+## 2. Universal Schema & Migration Principles
 
-1.  **Analysis (`xx_db_analysis.md`)**:
-    *   Detail data dictionary (tables, column types, nullability, defaults).
-    *   Map relationships (1:1, 1:N, N:M) with cascading delete rules.
-    *   Determine composite indexes based on query search paths.
-2.  **Schema Plan (`xx_db_implementation_plan.md`)**:
-    *   Draft Drizzle code for tables, enums, and relations.
-    *   Define the SQL migration generation strategy.
-3.  **Dynamic Checklist (`xx_db_tasks.md`)**:
-    *   Merge baseline items queried from `checklist.json` with custom table structures.
-4.  **Verification & Walkthrough (`xx_db_walkthrough.md`)**:
-    *   Write the schema, compile the database project: `npm run build` (inside `lib/db/`).
-    *   Dry-run and generate migrations: `npx drizzle-kit generate` (verify generated SQL).
-    *   **Transition Proposal:** Propose next transition key: `next_state_proposal: success`. Yield control to the coordinator.
+* **Explicit Constraints**: Use foreign keys with explicit `ON DELETE` rules, `NOT NULL` where required, and DB enums / `CHECK` constraints for bounded statuses.
+* **Query-Driven Indexing**: Align composite indexes with real `WHERE` + `ORDER BY` clauses (in multi-tenant schemas, lead composite indexes with `tenant_id` / `org_id`).
+* **Audit & Financial Safety**: Never hard-delete financial ledgers, payments, or compliance logs; prefer append-only records or soft archival timestamps.
+* **Zero-Downtime Expand–Contract**: For column renames, drops, or incompatible type changes on live apps, split into safe phases: (1) add nullable column → (2) dual-write & backfill → (3) switch reads → (4) drop old column in a later release.
+* **Zero Schema Drift**: Generate migrations through the repo's migration tool (never edit ORM models while skipping migration files where migrations are tracked) and inspect the generated SQL.
+
+---
+
+## 3. Workflow
+
+1. Inspect existing tables, naming conventions (`snake_case` vs `camelCase`, UUID/ULID/bigint PKs, timestamps), and migration history.
+2. Update schema + generate up/down migration files (0 extra `.md` planning files in standalone/Lite mode; `docs/context/<feature>/db_walkthrough.md` only in `full` Tier-2 mode).
+3. Verify syntax, build/codegen (e.g. `prisma validate`, `drizzle-kit check`, `alembic check`), and run migration/repository tests against a local/ephemeral DB (`state-manager.js test` if `.agents/` is active).
+
+## References
+- `references/polyglot-schema-guidelines.md` — TypeScript, Python, and Go/SQL schema & indexing blueprints.
+- `references/eval-cases.md` — schema & migration eval cases.

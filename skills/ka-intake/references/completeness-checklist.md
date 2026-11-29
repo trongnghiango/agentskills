@@ -28,5 +28,7 @@ Nếu có trường bị thiếu và thực sự thuộc nhóm **Material**:
    • [A (Recommended)] Ghi nhận vào SQLite Outbox và tự động thử lại ngầm (Offline Resilience).
    • [B] Báo lỗi ngay lập tức ra màn hình và hủy giao dịch.
    ```
-2. **Khống chế tối đa 2 vòng hỏi**: Nếu sau 2 vòng vẫn chưa có câu trả lời rõ ràng, Agent **tự chọn phương án Recommended**, ghi chú rõ giả định và tiếp tục làm việc.
-3. **Quy tắc Fast-Track Override**: Nếu request có chứa template điền sẵn hoặc chứa từ khóa `fast-track`, `tự hành`, `làm ngay` $\longrightarrow$ **BỎ QUA 100% CÂU HỎI**, tự áp dụng các giá trị Recommended!
+2. **Khống chế tối đa 2 vòng hỏi (1 vòng cho việc nhỏ)**: Nếu sau giới hạn vẫn còn chi tiết phụ chưa rõ, Agent **tự chọn phương án Recommended**, gắn nhãn `[ASSUMPTION]` rõ ràng và tiến hành.
+3. **Sàn an toàn cho Fast-Track (Guarded Fast-Track)**:
+   - Chỉ bỏ qua bước hỏi khi người dùng điền sẵn template `templates/fast-track-*.md`, hoặc yêu cầu đã rõ ≥ 6/8 trường và phần còn lại chỉ là mặc định kỹ thuật vô hại.
+   - Từ khóa thúc giục đơn lẻ (*"làm ngay"*, *"nhanh lên"*) **KHÔNG ĐƯỢC** bỏ qua câu hỏi nếu thao tác chạm xóa/sửa dữ liệu hàng loạt, tiền tệ/thanh toán, phân quyền/auth, hoặc môi trường production mà tiêu chí còn mơ hồ (hỏi gọn 1 câu ≤ 3 gạch đầu dòng trước khi làm).

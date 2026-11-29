@@ -17,12 +17,11 @@
 - **Xử lý khi lỗi mạng / đối tác (Failure Handling)**: [VD: Lưu vào bộ đệm SQLite Outbox / Kích hoạt Circuit Breaker sau 3 lần lỗi]
 
 ## 3. PHẠM VI RANH GIỚI (SCOPE BOUNDARY)
-- **Trong Scope (In-Scope)**: [VD: API Backend + Use Case + Pure FSM + UI 4 trạng thái]
+- **Trong Scope (In-Scope)**: [VD: API + Logic nghiệp vụ + Test tự động]
 - **Ngoài Scope (Out-of-Scope)**: [VD: Không làm phần phân quyền tùy biến; Không làm xuất PDF ở đợt này]
 
 ## 4. TIÊU CHÍ HOÀN THÀNH (DEFINITION OF DONE)
-- [ ] Domain Model & FSM thuần 100% không dính framework.
-- [ ] Hàm nghiệp vụ $\le 40-50$ dòng (Single Screen Rule), không dùng `any`.
-- [ ] 100% Unit test cho Domain/Use Case pass.
-- [ ] Visual UI Test chụp ảnh 4 trạng thái (nếu có UI).
-- [ ] Không có Dead code (Zero Ghost Methods).
+- [ ] Tuân thủ cấu trúc kiến trúc và quy ước sẵn có của repository.
+- [ ] Có test tự động chứng minh hành vi chính & nhánh lỗi (RED → GREEN).
+- [ ] Nếu có UI bất đồng bộ: xử lý đủ trạng thái Loading, Empty, Error + kiểm tra a11y cơ bản.
+- [ ] Build / Typecheck / Lint sạch, không sinh dead code.

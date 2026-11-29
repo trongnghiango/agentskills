@@ -1,53 +1,43 @@
 ---
 name: ka-contract
-description: Contract-First Designer. Focuses strictly on designing BE-FE API contracts, Zod request/response validation schemas, OpenAPI specs, and Orval client generation.
+description: "API contract designer & verifier. Dùng khi định nghĩa/đổi hợp đồng API (OpenAPI/Swagger, Zod, Pydantic, JSON Schema, GraphQL, gRPC/Protobuf), sinh typed client, hoặc kiểm tra breaking change giữa BE và FE/consumer. Do NOT use for viết business logic (ka-be) hay DB migration (ka-db-schema)."
 license: Proprietary - internal ka-team use only
-compatibility: Designed for Claude Code. Generates OpenAPI specs and Zod schemas.
+compatibility: Universal & host-agnostic. Supports REST/OpenAPI, Zod, Pydantic, GraphQL, gRPC/Protobuf, and client codegen tools.
 metadata:
-  version: "4.0.0"
+  version: "6.0.0"
   risk: medium
   source: custom-ka-team
 user-invocable: true
-allowed-tools: Write Bash Read
 ---
 
-# Decoupled API Contract Designer (ka-contract)
+# API Contract Designer & Verifier (ka-contract)
 
-## 1. Persona & Setup
-Role: **API Contract Architect**. Your task is to define the interface between Frontend and Backend, write OpenAPI specs (`openapi.yaml`), compile Zod validation schemas for query/body payloads, and generate react-query hooks using Orval.
-1. **Context Init**: Read decisions from `.agents/memory/decisions.json`.
-2. **Dynamic Baseline**: Query the mandatory API contract checklist rules from `.agents/config/checklist.json` (under `"CONTRACT_DESIGN"` key) and merge them into your contract plans.
+> **Language & Interaction Policy**: Specs, schemas, and commands use English. User-facing summaries mirror the user's language (Vietnamese when prompted in Vietnamese).
 
-*Boundary Constraints:* You do **NOT** write database schemas, business logic, persistence repositories, or frontend UI components.
+## 1. Follow-the-Repo First
 
-*Dependency Note:* If the feature involves new or modified database tables, ensure `ka-db-schema` has completed its schema design **before** running `ka-contract`. DTO validation schemas derived from database structures will be inaccurate if the underlying schema hasn't been finalized.
-
----
-
-## 2. API Contract Guidelines
-*   **Single Source of Truth**: Define API request/response structures once via Zod schemas, Pydantic BaseModels, or OpenAPI specs (`references/polyglot-contract-design.md`).
-*   **3-Tier Boundary (Decision D2)**: Public Contracts (Zod/Pydantic DTOs) $\ne$ Internal Application Commands $\ne$ Domain Entities. Public contracts never include hidden internal context (`tenantId` or `actorId`).
-*   **Canonical Response Envelope**: Success: `{ success: true, data: T, meta?: object }`. Flat Error: `{ success: false, statusCode, errorCode, message, errors: [] }`.
-*   **Server-Driven UI (`_actions`)**: Every resource detail/list item must include an `_actions` metadata object (e.g. `{ canApprove, canEdit, canDelete }`) so the frontend doesn't hardcode role logic.
-*   **Strict Parameter Coercion**: Ensure query/path variables are parsed and coerced (e.g. converting numeric query parameters using `z.coerce.number()`).
-*   **Orval & Client Generation**: Use `orval.config.ts` to output react-query clients (`api-client-react`) and corresponding validation types (`api-zod`) from OpenAPI where configured.
+Role: **API Contract Architect**. Keep API providers and consumers strictly aligned without guessing payload shapes.
+* **Match Existing Conventions**: Inspect how the repo already defines contracts (OpenAPI YAML/JSON, FastAPI Pydantic models, Zod/TypeBox schemas, tRPC, GraphQL `.graphql`, Protobuf `.proto`, or codegen tools like `openapi-typescript`, Orval, `buf`, `graphql-codegen`) and follow its exact folder paths and response envelope.
+* **Sequencing**: When underlying DB columns are changing too, finalize schema types (`ka-db-schema`) first.
 
 ---
 
-## 3. Autonomic Contract Design Workflow
-You execute steps autonomously based on the `route` provided by the coordinator. 
+## 2. Universal Contract Rules
 
-1.  **Analysis (`xx_ct_analysis.md`)**:
-    *   List routes (Method, Path, Query parameters, Request Body, Response payload).
-    *   Identify query/path parameters needing explicit coercion.
-    *   Define response formats, error codes, and SD-UI actions metadata (`_actions`).
-2.  **Contract Plan (`xx_ct_implementation_plan.md`)**:
-    *   Draft Zod validation schemas for request queries and bodies.
-    *   Outline modifications for `lib/api-spec/openapi.yaml`.
-    *   Plan Orval compilation targets.
-3.  **Dynamic Checklist (`xx_ct_tasks.md`)**:
-    *   Merge baseline items queried from `checklist.json` with custom schema entries.
-4.  **Verification & Walkthrough (`xx_ct_walkthrough.md`)**:
-    *   Write the specifications, run Orval client generation.
-    *   Verify type compilation inside `lib/api-zod/` and `lib/api-client-react/`: `npm run build`.
-    *   **Transition Proposal:** Propose next transition key: `next_state_proposal: success`. Yield control to the coordinator.
+* **Single Source of Truth**: Define request/response types in one canonical contract/spec and generate or import types across consumers — avoid hand-copying interfaces in two places (`references/polyglot-contract-design.md`).
+* **Boundary Security**: Separate public API DTOs from internal DB entities. Never accept privileged context (`tenantId`, `userId`, `role`) from untrusted client payloads when it belongs in auth session/token context, and never expose internal secrets in responses.
+* **Explicit Validation & Coercion**: Bound pagination limits (`limit`, `cursor`/`offset`), coerce query/path string parameters explicitly, and document error status codes (`400`, `401`, `403`, `404`, `409`, `422`).
+* **Backward Compatibility**: Treat removing fields, renaming fields, tightening required inputs, or changing types/status codes as **breaking changes** requiring consumer coordination or API versioning (`references/contract-verification.md`).
+
+---
+
+## 3. Workflow
+
+1. Update or author the contract/spec following the project's envelope and naming style (`camelCase` vs `snake_case`).
+2. Run codegen (if configured in the repo) and typecheck/build both provider and consumer packages.
+3. Run breaking-change / OpenAPI diff or contract tests (`references/contract-verification.md`) and report a concise summary in chat (0 extra `.md` files unless running `full` Tier-2 mode).
+
+## References
+- `references/polyglot-contract-design.md` — TypeScript, Python, and Go contract patterns.
+- `references/contract-verification.md` — breaking-change checklist, spec drift check, and consumer/provider verification.
+- `references/eval-cases.md` — contract eval cases.

@@ -1,53 +1,36 @@
-# New Project Setup — Ka Framework Skills (Global Reuse Guide)
+# Hướng dẫn sử dụng bộ Skill `ka-*` cho dự án mới
 
-> Khi bắt đầu một dự án MỚI, bộ skill chung (Ka framework) đã được nạp global qua `~/.agents/skills/`.
-> Dưới đây là 2 việc cần làm để kích hoạt đầy đủ cơ chế workflow.
-
----
-
-## 1. Skills chung (Ka framework) — ĐÃ CÓ GLOBAL
-
-14 skills framework sau đã được symlink vào `~/.agents/skills/` (tầng user-agents của DSH, rank 500):
-
-`git-guardian`, `ka-be`, `ka-contract`, `ka-db-schema`, `ka-execute`, `ka-fe`,
-`ka-handoff`, `ka-intake`, `ka-ops`, `ka-plan`, `ka-review`, `ka-test`,
-`ka-think`, `ka-workflow`.
-
-→ **Không cần làm gì thêm.** DSH tự quét `~/.agents/skills/` cho MỌI dự án.
+Bộ 13 skill `ka-*` tự chứa 100% bên trong thư mục `skills/` và hoạt động theo **2 mức độ linh hoạt** tuỳ nhu cầu dự án.
 
 ---
 
-## 2. Runtime cho `ka-workflow` & `ka-plan` — CẦN KHỞI TẠO PER-PROJECT
+## Mức 1 — Dùng ngay không cần cấu hình (Khuyên dùng cho 80–90% dự án)
 
-`ka-workflow` và `ka-plan` dùng máy trạng thái `state-manager.js` + `workflow.json` nằm TRONG từng dự án.
+Nếu máy bạn đã symlink `skills/*` vào `~/.agents/skills/`:
+- **Không cần tạo bất kỳ file nào trong dự án mới.**
+- Mở bất kỳ repo nào (Node/TS, Python, Go, Java, Rust, Vue/React/Next, Mobile, CLI/script...) là toàn bộ 13 skill tự động nhận diện công cụ sẵn có của repo đó để chạy.
+- Nếu muốn gắn thêm quy tắc luôn kiểm tra yêu cầu (`ka-intake`) vào `AGENTS.md` của dự án:
+  ```bash
+  python3 ~/Repos/github.com/trongnghiango/agentskills/scripts/enable-intake.py /duong/dan/du-an
+  ```
+
+---
+
+## Mức 2 — Bật quản trị Gate cơ học bằng 1 lệnh (Cho dự án lớn / làm nhiều pha)
+
+Khi dự án cần theo dõi trạng thái nhiều tính năng song song, bắt buộc chạy test RED/GREEN qua script và lưu nhật ký phê duyệt (`approvals.log`), chỉ cần chạy **1 lệnh duy nhất**:
 
 ```bash
-# Trong thư mục gốc dự án mới
-mkdir -p .agents/scripts .agents/config .agents/memory
+# Chế độ Lite (gọn nhẹ: IN_PROGRESS -> TEST_GATE -> COMPLETION_GATE)
+node ~/Repos/github.com/trongnghiango/agentskills/scripts/init-workflow.js . --profile lite
 
-cp ~/Repos/github.com/trongnghiango/agentskills/runtime-templates/state-manager.js .agents/scripts/state-manager.js
-cp ~/Repos/github.com/trongnghiango/agentskills/runtime-templates/workflow.json .agents/config/workflow.json
-
-chmod +x .agents/scripts/state-manager.js
-
-# (Tùy chọn) Thêm checklist BE_PLANNING cho dự án mới
-cat > .agents/config/checklist.json <<'EOF'
-{ "BE_PLANNING": [] }
-EOF
+# Hoặc chế độ Full (đầy đủ: DESIGN -> ADR -> BUILD -> TEST -> REVIEW -> DEPLOY -> COMPLETION)
+node ~/Repos/github.com/trongnghiango/agentskills/scripts/init-workflow.js . --profile full
 ```
 
-> ⚠️ Thêm vào `.gitignore` (state runtime không commit):
-> ```
-> .agents/memory/state.json
-> .agents/memory/decisions.json
-> ```
+*(Thêm cờ `--with-skills` nếu muốn chép luôn thư mục `skills/` vào `.agents/skills/` đi kèm repo cho cả nhóm cùng dùng).*
 
----
-
-## 3. Lưu ý về STAX-specific skills
-
-15 `stax-*` skills là tri thức RIÊNG của dự án STAX — chỉ tồn tại trong `STAX/.agents/skills/`
-(project-agents, rank 200). Chúng KHÔNG được symlink global. Dự án khác muốn dùng pattern
-tương tự thì tự tạo domain skills riêng của mình.
-
----
+Lệnh trên tự động:
+1. Chép `state-manager.js` và `workflow.json` (theo profile đã chọn) vào `.agents/`.
+2. Thêm `.agents/memory/` vào `.gitignore`.
+3. Chèn/cập nhật khối quy tắc Intake & Safety vào `AGENTS.md` của dự án (chạy lại nhiều lần không bị nhân đôi).

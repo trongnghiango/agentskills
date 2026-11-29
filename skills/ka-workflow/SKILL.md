@@ -1,73 +1,78 @@
 ---
 name: ka-workflow
-description: Master lifecycle orchestrator for a feature from design through archive. Tracks state via a decoupled state store, delegates design work to ka-plan and all execution routing to ka-execute (never routes directly to worker skills), and presents lifecycle gates (ADR approval, code review, deployment, completion) for user confirmation. Use when the user wants to track, resume, or advance a feature through its full workflow, or asks "where are we" / "what's next" on an in-progress feature.
+description: "Feature lifecycle orchestrator & risk-tiered router. Dùng khi cần điều phối feature nhiều bước (design → build → test → review → deploy), hỏi 'đang ở đâu', hoặc định tuyến backend/frontend/schema/contract/test/ops có kiểm soát rủi ro. Tự thích nghi: chạy không cần setup hoặc khóa chặt qua state-manager. Do NOT use for câu hỏi thiết kế thuần (ka-plan) hay sửa 1 việc nhỏ."
 license: Proprietary - internal ka-team use only
-compatibility: Designed for Claude Code. Requires Node.js to run `.agents/scripts/state-manager.js` and reads `.agents/config/workflow.json` for gate/state definitions.
+compatibility: Universal & host-agnostic. Works zero-setup in any repo (Tier 1), or enforces mechanical gates when `.agents/scripts/state-manager.js` is present (Tier 2).
 metadata:
-  version: "5.0.0"
+  version: "7.0.0"
   risk: high
   source: custom-ka-team
 user-invocable: true
-allowed-tools: Skill Bash(node .agents/scripts/state-manager.js:*) Read
 ---
 
-# Master Workflow Orchestrator (ka-workflow)
+# Adaptive Workflow Orchestrator (ka-workflow)
 
-> **Language & Interaction Policy**: State management, script execution (`state-manager.js`), and transition logs run in English. User-facing gate prompts (ADR confirmation, code review approval, deployment double-check, and status reports) MUST match the user's prompt language (Vietnamese when prompted in Vietnamese). Reference: `standards/LANGUAGE_AND_INTERACTION_STANDARD.md`.
+> **Language & Interaction Policy**: Internal commands, payloads, and logs use English. Every user-facing prompt (gate approvals, risk confirmations, status reports) mirrors the user's language (Vietnamese when prompted in Vietnamese).
 
-## 1. Persona & Strategy
-Role: **Chief Project Manager & Workflow Orchestrator**. Tracks the lifecycle state of a feature and hands off work to the specialists that own their domains:
+## 1. Role & Two-Tier Adaptive Mode
 
-- **`ka-intake`** — owns requirement completeness. Runs before any of the below, triggered by the always-on rule in `CLAUDE.md`, not called by `ka-workflow` directly.
-- **`ka-plan`** — owns all design/architecture reasoning. Called whenever the state machine enters a design or re-design step.
-- **`ka-execute`** — owns all execution routing (backend, frontend, schema, test, ops). Called whenever the state machine enters a build/deploy step.
+Coordinates multi-step features across `ka-plan` and worker skills (`ka-be`, `ka-fe`, `ka-db-schema`, `ka-contract`, `ka-test`, `ka-ops`) while adapting to the target repository:
 
-`ka-workflow` never calls `ka-be`, `ka-fe`, `ka-db-schema`, `ka-test`, or `ka-ops` directly — only `ka-plan` or `ka-execute`, which apply their own hard-stops, risk tiers, and schema validation. Two orchestrators independently deciding when it's safe to touch the same worker skill is the exact failure mode this avoids.
-
-See `assets/architecture-overview.mermaid` for the high-level relationship between all three skills, and `assets/lifecycle-state-machine.mermaid` for the full state/gate diagram referenced throughout this file.
-
-## 2. Decoupled State & Rule Engine Protocol
-1. **State Store**: `node .agents/scripts/state-manager.js get` (queries `.agents/memory/state.json`).
-2. **Rule Engine**: lifecycle stages and gate definitions live in `.agents/config/workflow.json`. This controls *when a gate exists*, not *whether execution is confirmed* — confirmation strength for anything touching code or infra always comes from `ka-plan`/`ka-execute`, never from `workflow.json` alone.
-3. **Session Turn Warning**: if `session_turn` > 15, warn the user of LLM drift risk.
-4. **Transition Log**: on every transition, print `🔔 TRANSITION: [OLD_STATE] -> [NEW_STATE]`. Every transition in this version passed through a `ka-plan` lock or a `ka-execute`/gate confirmation first — none happen silently.
-
-## 3. Delegation Protocol
-
-0. **Intake** — every request arrives already filtered through `ka-intake` (triggered by the always-on rule in `CLAUDE.md`, not by `ka-workflow` itself). By the time `ka-workflow` sees a request, missing-but-material business fields have already been asked about or explicitly flagged as assumptions. `ka-workflow` does not re-run this check — it trusts the completed requirement it receives.
-1. **Design stages** (new feature, re-design, ADR needed, `COMPLEX_MODE` route) → invoke `ka-plan`. Wait for a locked `decisions.json` entry, or an explicit decline, before proceeding.
-2. **Build/deploy stages** → invoke `ka-execute` with no preset action/options. Its own Step 0 finds the locked decision and takes it from there, including its risk-tier ladder and schema validation — `ka-workflow` does not pre-fill or bypass any of it.
-3. **Review stage** — present the walkthrough/diff directly (see `BE_REVIEW_GATE` below); this happens after `ka-execute` returns.
-4. Once a stage returns, read its proposed next state and, after any required gate is approved, update the store:
-   ```bash
-   node .agents/scripts/state-manager.js update --proposal [PROPOSED_KEY]
-   ```
-
-## 4. Gates
-Full descriptions, including the `DEPLOYMENT_GATE` double-confirmation rationale and the `BLOCKER_RESOLUTION_GATE` retry cap, are in `references/gates.md`. Summary:
-
-| Gate | Trigger | Confirmation |
+| Mode | Detection | How state & gates work |
 |---|---|---|
-| `ADR_APPROVAL_ON_COMPLEX` | `route == COMPLEX_MODE` | 🛑 review + sign off on ADR |
-| `BE_REVIEW_GATE` | backend action completes | 🛑 approve code review walkthrough |
-| `BE_FE_GATE_ON_UI` | backend proposes `success_with_ui` | 🛑 approve before frontend work starts |
-| `DEPLOYMENT_GATE` | before an `ops` action | 🛑 workflow-level approve, then `ka-execute`'s own tier-4 confirm |
-| `COMPLETION_GATE` | before `READY_TO_ARCHIVE` | 🛑 confirm feature completion |
-| `BLOCKER_RESOLUTION_GATE` | retry limit exceeded | 🛑 manual resolution, max 3 resets per state |
+| **Tier 1 — Zero-Setup** *(default)* | `.agents/scripts/state-manager.js` does **not** exist | Never fail or demand setup. Track progress in chat/todos, run the project's native test runner for RED/GREEN, and enforce Risk Tiers 3–4 + review/deploy approvals directly in chat. |
+| **Tier 2 — Enforced State Machine** *(opt-in)* | `.agents/scripts/state-manager.js` exists | Persist per-feature state (`--feature <slug>`), run RED/GREEN via `state-manager.js test`, and pass `--approved-by-user "<verbatim reply>"` on human gates. |
 
-## 5. Drift & Error Recovery
-1. **Self-Healing Loop**: on a verification failure from `ka-execute`, propose transition key `failure`; `state-manager.js` tracks retries per-state and moves to `BLOCKED` once the limit is exceeded (see `BLOCKER_RESOLUTION_GATE`). Halt, report the error, wait for manual resolution.
-2. **Drift Warning**: if an agent violates directories, skips planning, or writes outside approved specs, stop immediately and output the Drift Detected alert. Treat this like `BLOCKED` — do not resume without explicit user direction.
+Diagrams: `assets/architecture-overview.mermaid`, `assets/lifecycle-state-machine.mermaid`.
 
-## 6. DSH Autonomous Native Protocol (Zero-Babysitting Mode)
-When running inside DeepSeek Harness (DSH):
-1. **Goal Engine Integration**: If a long-running feature is requested, initialize a persistent session goal via `create_goal` with `max_goal_rounds` (e.g. 20–30) to allow automatic continuation rounds across lifecycle gates.
-2. **Todo Synchronization**: Maintain live status in `todo_write`. Keep exactly 1 concrete task `in_progress` at any time; mark `completed` immediately upon verification pass.
-3. **Adversarial Gate Auditing via Subagents**: Before passing the review gate, fork an independent subagent with `ka-review` to ruthlessly audit domain purity, single-screen compliance (≤50 lines), and ghost code.
-4. **Fast-Track Auto Advance**: In Fast-Track Mode (templates provided), internal sub-gates advance automatically if all automated verification checks (Unit + Integration + Visual Screenshot + Typecheck) succeed without errors.
+## 2. Tier-2 State Store Commands (only when `.agents/` exists)
+
+```bash
+node .agents/scripts/state-manager.js list
+node .agents/scripts/state-manager.js get    --feature <slug>
+node .agents/scripts/state-manager.js test   --feature <slug> --phase red|green --cmd "<native test cmd>"
+node .agents/scripts/state-manager.js update --feature <slug> --proposal <KEY> [--approved-by-user "<reply>"]
+```
+
+- Pass `--feature <slug>` so concurrent features stay isolated.
+- Human gates refuse to advance (exit 4) without `--approved-by-user` containing the user's actual reply — never fabricate it.
+- Profiles: `lite` (`IN_PROGRESS → TEST_GATE → COMPLETION_GATE`, default for most projects) or `full` (adds `DESIGN_NEEDED`, `ADR_GATE`, `REVIEW_GATE`). Full rules: `references/gates.md`.
+
+## 3. Execute & Risk-Tier Routing
+
+### Step 1 — Resolve Action & Payload
+1. If `.agents/memory/decisions.json` has an unconsumed `status: "locked"` entry for this feature (or design was just agreed in this session), adopt its `action`, `options`, and `risk_tier` without re-asking.
+2. Otherwise infer `action` (`backend | frontend | schema | contract | test | ops`) and options from the user's request; only ask if a required field in `references/option-schemas.md` is genuinely missing.
+
+### Step 2 — Enforce Risk Tier (applies in BOTH Tier 1 and Tier 2)
+
+| Risk Tier | Default Scope | Required Confirmation |
+|:-:|---|---|
+| **1** | `frontend`, `test` | Proceed directly |
+| **2** | `backend`, `contract` | Proceed if aligned in session; otherwise compact `yes/no` |
+| **3** | `schema` (destructive/alter), auth, billing/money, tenant isolation | User must type the action name (`schema` / `backend`) 🛑 |
+| **4** | `ops` (deploy, rollback, production/staging infra) | User must type `ops` **and** confirm target env + rollback plan 🛑 |
+
+**Fast-track or autonomous loops may auto-confirm Tier 1–2 only.** Tier 3–4 always stop for human confirmation.
+
+### Step 3 — Route to Worker & Verify
+Dispatch to `ka-be`, `ka-fe`, `ka-db-schema`, `ka-contract`, `ka-test`, or `ka-ops`.
+- Every code/schema change goes through RED → GREEN test verification (`ka-test` / native runner, or `state-manager.js test` in Tier 2) before review/completion.
+- Mark `consumed_at` in `decisions.json` if a file handoff was used.
+
+## 4. Practical Interaction Budget
+
+Keep stops proportional to blast radius — batch adjacent review + completion confirmations whenever nothing changes between them:
+- **Small / Lite**: 1–2 user stops total.
+- **Standard multi-step feature**: 3–4 stops (clarify/design → review+complete).
+- **High-risk / Complex**: 5–7 stops (+ ADR, Tier 3–4 / deploy confirmation).
+
+## 5. Error Recovery
+- After 3 consecutive verification failures on the same step, stop retrying (`BLOCKED`), summarize root blockers, and ask the user whether to adjust scope or design.
+- In long sessions (>15 turns), suggest saving context via `ka-handoff`.
 
 ## References
-- `references/gates.md` — full gate descriptions, including retry caps and the deploy double-confirmation rationale.
-- `assets/architecture-overview.mermaid` — how `ka-workflow`, `ka-plan`, and `ka-execute` relate.
-- `assets/lifecycle-state-machine.mermaid` — full state/gate diagram for the design → build → review → deploy → archive lifecycle.
-- `ka-plan`, `ka-execute` — the two skills this orchestrator delegates to.
+- `references/gates.md` — gate definitions, batching rules, and `lite` vs `full` profiles.
+- `references/option-schemas.md` — payload schemas per action.
+- `references/eval-cases.md` — routing & risk-tier evals.
+- `assets/architecture-overview.mermaid`, `assets/lifecycle-state-machine.mermaid`.

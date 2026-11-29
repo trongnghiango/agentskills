@@ -3,10 +3,9 @@
 
 ---
 
-## 1. TRIẾT LÝ: "THẤY MỚI TIN" (VISUAL EVIDENCE OVER DOM CHECKS)
-- Đừng chỉ dừng lại ở việc kiểm tra DOM `expect(element).toBeInTheDocument()`.
-- Một giao diện có thể render thẻ HTML nhưng bị vỡ layout, bị che khuất bởi modal khác, hoặc hiển thị chữ trắng trên nền trắng.
-- **Bắt buộc**: Kiểm thử tương tác như người dùng thực tế và lưu lại bằng chứng thị giác (Screenshots) qua 4 giai đoạn vòng đời.
+## 1. KHI NÀO DÙNG (PROPORTIONAL VISUAL TESTING)
+- **Mặc định hàng ngày**: Dùng Component / Integration Test (Testing Library + MSW, Vue Test Utils...) để kiểm tra nhanh 4 trạng thái (`Empty / Loading / Success / Error`) trong vài trăm mili-giây.
+- **Khi nào bật Visual 4-Stage bằng Playwright**: Áp dụng cho **luồng E2E trọng yếu (critical user journeys)**, màn hình giao dịch/layout phức tạp, hoặc khi cần báo cáo nghiệm thu trực quan (tránh lỗi vỡ CSS, che khuất modal, chữ trùng màu nền mà DOM test không thấy).
 
 ---
 
