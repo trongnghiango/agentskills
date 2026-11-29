@@ -1,6 +1,6 @@
 ---
 name: ka-fe
-description: "Frontend & UI engineer. Dùng khi viết/sửa giao diện web/desktop/mobile, component, form, state, data fetching (React, Next.js, Vue, Svelte, Angular...). Tự nhận diện router/state/UI kit của repo, đảm bảo 3 trạng thái UX + a11y + component test. Do NOT use for backend (ka-be) hay DB (ka-db-schema)."
+description: "Frontend & UI engineer. Dùng khi viết/sửa giao diện web/desktop/mobile, component, form, state, data fetching (React, Next.js, Vue, Svelte, Angular...). Tự nhận diện router/state/UI kit của repo, đảm bảo 3 trạng thái UX + a11y + component test. Do NOT use for backend (ka-be), DB (ka-db-schema), hay viết test thuần (ka-test)."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Adapts to any modern frontend stack in standalone (Tier 1) or `.agents/` workflow (Tier 2) mode.
 metadata:

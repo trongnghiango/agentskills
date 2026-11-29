@@ -1,6 +1,6 @@
 ---
 name: ka-plan
-description: "Design & trade-off facilitator. Dùng khi user nói 'nên', 'có nên', 'hay là', 'so sánh', 'trade-off', 'phân tích', 'kế hoạch', 'brainstorm', 'kiến trúc', hoặc bài toán có nhiều hướng thiết kế. Phản biện giả định, so sánh phương án thực tế, không viết code thực thi. Tự thích nghi mọi dự án không cần setup. Do NOT use khi việc đã rõ đích cụ thể 1 cách làm."
+description: "Design & trade-off facilitator. Dùng khi user nói 'có nên', 'nên đặt', 'nên dùng', 'nên chọn', 'hay là', 'so sánh', 'trade-off', 'phân tích', 'kế hoạch', 'brainstorm', 'kiến trúc', 'thiết kế hệ thống', hoặc bài toán có nhiều hướng thiết kế. Phản biện giả định, so sánh phương án thực tế, không đưa ra implementation. Do NOT use khi việc đã rõ đích cụ thể 1 cách làm, hay câu hỏi đời thường không liên quan kỹ thuật."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Works standalone in any project (Tier 1); integrates with `.agents/` when present (Tier 2).
 metadata:

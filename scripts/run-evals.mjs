@@ -23,8 +23,26 @@ const MIN_CASES = 3
 function frontmatter(text) {
   const fm = text.split('---')[1] || ''
   const name = (fm.match(/^name:\s*(.+)$/m) || [])[1]?.trim()
-  let desc = (fm.match(/^description:\s*(.+)$/m) || [])[1]?.trim() || ''
-  desc = desc.replace(/^"|"$/g, '')
+  // Single-line quoted scalar is the norm; also accept YAML block scalars (> |)
+  // and a description whose value starts on the following indented lines.
+  const lines = fm.split('\n')
+  const idx = lines.findIndex((line) => /^description:\s*/.test(line))
+  let desc = ''
+  if (idx !== -1) {
+    const rest = lines[idx].replace(/^description:\s*/, '').trim()
+    const collectIndented = (from) => {
+      const parts = []
+      for (let j = from + 1; j < lines.length; j++) {
+        if (/^\s+\S/.test(lines[j])) parts.push(lines[j].trim())
+        else if (lines[j].trim() === '') continue
+        else break
+      }
+      return parts.join(' ')
+    }
+    if (/^[>|][+-]?$/.test(rest) || rest === '') desc = collectIndented(idx)
+    else if (/^["']/.test(rest)) desc = rest.replace(/^["']|["']$/g, '')
+    else desc = rest
+  }
   return { name, desc }
 }
 
@@ -117,6 +135,7 @@ function tokenize(str) {
   return str
     .toLowerCase()
     .replace(/do not use[^.]*\.?/gi, ' ')
+    .replace(/không dùng[^.]*\.?/gi, ' ')
     .replace(/[^a-z0-9àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ-]+/gi, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 2)

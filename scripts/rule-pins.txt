@@ -1,0 +1,9 @@
+# Safety sentences pinned verbatim. Format: <repo-relative file> :: <exact phrase>
+# A rewrite that drops one of these must fail CI, not slip through review.
+skills/ka-workflow/SKILL.md :: Tier 3–4 always stop for human confirmation.
+skills/ka-workflow/SKILL.md :: never fabricate it.
+skills/ka-workflow/references/gates.md :: Never fill it from your own inference
+skills/git-guardian/SKILL.md :: Force pushing (`--force`, `-f`) is strictly banned
+skills/ka-ops/SKILL.md :: STOP and require the user to type `ops`
+skills/ka-db-schema/SKILL.md :: STOP and ask the user to explicitly confirm
+skills/ka-intake/SKILL.md :: Safety floor in Fast-Track Mode (non-negotiable)

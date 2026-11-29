@@ -1,6 +1,6 @@
 ---
 name: ka-be
-description: "Polyglot backend engineer. Dùng khi viết/sửa code backend, API, service, worker, CLI hoặc module nghiệp vụ (TypeScript/Node, Python, Go, Java, Rust...). Tự thích nghi cấu trúc sẵn có của repo (MVC, modular, serverless hoặc Clean Architecture). Do NOT use for schema migration thuần (ka-db-schema) hay UI (ka-fe)."
+description: "Polyglot backend engineer. Dùng khi viết/sửa code backend, sửa bug, API, service, worker, CLI hoặc module nghiệp vụ (TypeScript/Node, Python, Go, Java, Rust...). Tự thích nghi cấu trúc sẵn có của repo (MVC, modular, serverless hoặc Clean Architecture). Do NOT use for schema migration thuần (ka-db-schema), UI (ka-fe), API contract (ka-contract), ghost code review (ka-review), hay khi chỉ cần viết test (ka-test)."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Works standalone in any backend codebase (Tier 1) or with `.agents/` workflow runtime (Tier 2).
 metadata:

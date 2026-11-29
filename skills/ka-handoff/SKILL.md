@@ -1,6 +1,6 @@
 ---
 name: ka-handoff
-description: "Handoff document writer. Dùng khi cần tóm tắt, đóng gói context để session/agent sau tiếp tục, hoặc sau khi xong feature. Ghi docs/handoff/ với trạng thái, quyết định, việc còn lại. Do NOT use for thiết kế mới (ka-plan)."
+description: "Handoff document writer. Dùng khi cần tóm tắt, đóng gói context bàn giao cho session/agent sau, hoặc sau khi xong feature. Ghi docs/handoff/ với trạng thái, quyết định, việc còn lại. Do NOT use để quyết định bước tiếp theo hay resume công việc đang dở (ka-workflow), hoặc thiết kế mới (ka-plan)."
 license: Proprietary - internal ka-team use only
 compatibility: Host-agnostic. Generates handoff markdown documentation in docs/handoff/.
 metadata:

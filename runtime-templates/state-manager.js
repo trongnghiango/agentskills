@@ -36,7 +36,8 @@ const OUTPUT_TAIL = 4000;
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const VALUE_FLAGS = new Set([
   'feature', 'proposal', 'route', 'completed-file', 'approved-by-user',
-  'skip-red', 'cases', 'phase', 'cmd', 'timeout', 'evidence',
+  'skip-red', 'cases', 'phase', 'cmd', 'timeout', 'evidence', 'expect', 'expect-regex',
+  'decision', 'why', 'result',
 ]);
 const BOOL_FLAGS = new Set(['dry-run', 'reset-retries']);
 
@@ -44,7 +45,8 @@ const USAGE = `
 Usage:
   node state-manager.js get    [--feature <slug>]
   node state-manager.js list
-  node state-manager.js test   --phase red|green --cmd "<test command>" [--feature <slug>] [--timeout <sec>] [--dry-run]
+  node state-manager.js test   --phase red|green --cmd "<test command>" [--expect "<literal>"] [--expect-regex "<regex>"] [--feature <slug>] [--timeout <sec>] [--dry-run]
+  node state-manager.js note   --decision "<what>" [--why "<reason>"] [--evidence "<pointer>"] [--result "<state>"] [--feature <slug>]
   node state-manager.js update --proposal <KEY> [--feature <slug>] [--route <ROUTE>] [--completed-file <PATH>]
                                [--approved-by-user "<user reply, verbatim>"] [--skip-red "<reason>"]
                                [--cases "case a; case b"] [--reset-retries] [--dry-run]
@@ -170,6 +172,32 @@ function cmdList() {
   }
 }
 
+
+function tsvCell(value) {
+  const text = String(value || '').replace(/[\t\r\n]+/g, ' ').trim();
+  // Spreadsheet formula injection guard: = + - @ and a leading quote are neutralized.
+  return /^[=+\-@"]/.test(text) ? `'${text}` : text;
+}
+
+function cmdNote(flags) {
+  const decision = (flags.decision || '').trim();
+  if (!decision) die(`--decision "<what was decided>" is required.\n${USAGE}`);
+  const feature = featureSlug(flags) || 'default';
+  const workflow = loadWorkflow();
+  const state = loadState(workflow, feature);
+  const file = path.join(MEMORY_DIR, 'decisions.tsv');
+  ensureDir(MEMORY_DIR);
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, 'ts\tfeature\tstate\tdecision\twhy\tevidence\tresult\n', 'utf8');
+  }
+  const row = [
+    new Date().toISOString(), feature, state.current_state, decision,
+    flags.why || '', flags.evidence || '', flags.result || '',
+  ].map(tsvCell).join('\t');
+  fs.appendFileSync(file, `${row}\n`, 'utf8');
+  console.log(`📝 Logged decision → ${file}`);
+}
+
 function cmdTest(flags) {
   const phase = flags.phase;
   if (phase !== 'red' && phase !== 'green') die('--phase must be "red" or "green".');
@@ -189,8 +217,22 @@ function cmdTest(flags) {
   const tail = output.slice(-OUTPUT_TAIL);
   const at = new Date().toISOString();
 
+  // Match on the full, ANSI-stripped output: long logs lose the assertion line in the tail.
+  const plain = output.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
+  const expect = (flags.expect || '').trim();
+  const expectRe = (flags['expect-regex'] || '').trim();
+  let probeOk = true;
+  if (expect) probeOk = plain.includes(expect);
+  if (expectRe) {
+    try { probeOk = probeOk && new RegExp(expectRe).test(plain); }
+    catch (err) { die(`Invalid --expect-regex: ${err.message}`); }
+  }
+  const currentCfg = (workflow.states || {})[state.current_state] || {};
+  const requireExpect = currentCfg.require_expect === true;
+  const infrastructureExit = [124, 125, 126, 127].includes(exitCode);
+
   const expectedOk = phase === 'green';
-  const matched = expectedOk ? exitCode === 0 : exitCode !== 0;
+  const matched = expectedOk ? exitCode === 0 && probeOk : exitCode !== 0 && !infrastructureExit && probeOk;
   console.log(tail.split('\n').slice(-15).join('\n'));
 
   if (!matched) {
@@ -199,13 +241,22 @@ function cmdTest(flags) {
       saveState(state, feature);
     }
     const why = phase === 'red'
-      ? 'RED phase must FAIL, but the command exited 0. Write a failing test first (or justify --skip-red at PASS with user approval).'
+      ? (infrastructureExit
+        ? `RED phase exited ${exitCode}, which looks like infrastructure (timeout / not executable / command not found), not a failing assertion.`
+        : (expect || expectRe)
+          ? 'RED phase failed but the --expect probe did not match its output; the test may be failing for another reason.'
+          : 'RED phase must FAIL, but the command exited 0. Write a failing test first (or justify --skip-red at PASS with user approval).')
       : `GREEN phase must pass, but the command exited ${exitCode}.`;
     die(why, 3);
   }
 
+  if (phase === 'red' && requireExpect && !expect && !expectRe) {
+    die(`This profile requires an --expect or --expect-regex probe for RED runs (state '${state.current_state}', require_expect: true).`, 2);
+  }
+
   const record = {
     phase, command: flags.cmd, exit_code: exitCode, at, git_head: gitHead(),
+    expect: expect || null, expect_regex: expectRe || null,
     output_sha256: sha256(output), output_tail: tail, log_file: null,
   };
   if (flags['dry-run']) {
@@ -351,6 +402,7 @@ function cmdUpdate(flags) {
   }
   if (evidence) {
     state.last_evidence = evidence;
+    state.evidence_history = [...(state.evidence_history || []), { ...evidence, from, to, at: now() }].slice(-50);
     state.test_runs = {};
   }
   if (to === 'BLOCKED') state.last_blocked_state = from;
@@ -379,6 +431,7 @@ switch (command) {
   case 'get': cmdGet(flags); break;
   case 'list': cmdList(); break;
   case 'test': cmdTest(flags); break;
+  case 'note': cmdNote(flags); break;
   case 'update': cmdUpdate(flags); break;
   default:
     console.log(USAGE);

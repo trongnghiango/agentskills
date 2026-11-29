@@ -40,15 +40,24 @@ state_is "backend goes to TEST_GATE (no bypass)" auth TEST_GATE
 sm update --proposal PASS $F;                         check "PASS without runs refused" 2 $?
 sm update --proposal PASS $F --evidence x.json;       check "--evidence rejected" 2 $?
 sm test --phase red --cmd "true" $F;                  check "RED that passes is refused" 3 $?
-sm test --phase red --cmd "echo '1 failed'; exit 1" $F; check "RED that fails is recorded" 0 $?
+sm test --phase red --cmd "exit 1" $F;                check "RED without expect refused in full" 2 $?
+sm test --phase red --cmd "echo 'boom'; exit 1" $F --expect "1 failed"; check "RED expect mismatch refused" 3 $?
+sm test --phase red --cmd "exit 127" $F --expect x;   check "RED infrastructure exit refused" 3 $?
+sm test --phase red --cmd "echo '1 failed'; exit 1" $F --expect "1 failed"; check "RED that fails with expect is recorded" 0 $?
 sm update --proposal PASS $F;                         check "PASS with RED only refused" 2 $?
 sm test --phase green --cmd "false" $F;               check "GREEN that fails is refused" 3 $?
 sm test --phase green --cmd "echo '12 passed'" $F;    check "GREEN recorded" 0 $?
 sm update --proposal PASS $F --dry-run;               check "dry-run PASS ok" 0 $?
 state_is "dry-run did not write" auth TEST_GATE
+sm note --decision "chose lite profile" --why "small repo" --evidence "file.js:12" --result logged $F; check "note appends decision trail" 0 $?
+grep -q "chose lite profile" .agents/memory/decisions.tsv; check "decision trail has row" 0 $?
+sm note --decision "=SUM(A1)" $F; check "note accepts formula-looking text" 0 $?
+grep -q "'=SUM(A1)" .agents/memory/decisions.tsv; check "formula prefix neutralized" 0 $?
 sm update --proposal PASS $F --cases "isolation; happy path"; check "PASS with script-run RED+GREEN" 0 $?
 node -e 's=require("./.agents/memory/features/auth.json");process.exit(s.last_evidence.red.exit_code===1&&s.last_evidence.cases.length===2&&Object.keys(s.test_runs).length===0?0:1)'
 check "evidence stored, runs consumed" 0 $?
+node -e 's=require("./.agents/memory/features/auth.json");process.exit(Array.isArray(s.evidence_history)&&s.evidence_history.length===1?0:1)'
+check "evidence history keeps past stages" 0 $?
 ls .agents/memory/test-runs/auth-green-*.log >/dev/null 2>&1; check "raw test log written" 0 $?
 
 sm update --proposal SUCCESS_WITH_UI $F;              check "review gate needs approval" 4 $?

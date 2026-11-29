@@ -1,6 +1,6 @@
 ---
 name: ka-db-schema
-description: "Database schema & migration architect. Dùng khi thiết kế/đổi bảng, cột (column), kiểu dữ liệu, enum, quan hệ, index, hoặc viết migration (PostgreSQL, MySQL, SQLite; Prisma, Drizzle, SQLAlchemy, Alembic, TypeORM, GORM, Flyway, raw SQL). Do NOT use for business service logic (ka-be) hay API spec (ka-contract)."
+description: "Database schema & migration architect. Dùng khi thiết kế/đổi bảng, cột (column), kiểu dữ liệu, enum, quan hệ, index, hoặc viết migration (PostgreSQL, MySQL, SQLite; Prisma, Drizzle, SQLAlchemy, Alembic, TypeORM, GORM, Flyway, raw SQL). Do NOT use for business service logic (ka-be), API spec (ka-contract), repository query (ka-be), hay thiết kế hệ thống không đổi schema (ka-plan)."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Adapts to the project's database engine and ORM/migration tool.
 metadata:

@@ -32,6 +32,7 @@
     "TEST_GATE": {
       "gate": "TEST_EVIDENCE_GATE",
       "verify": "test_runs",
+      "require_expect": true,
       "transitions": {
         "PASS": "REVIEW_GATE",
         "FAIL": "BLOCKED"

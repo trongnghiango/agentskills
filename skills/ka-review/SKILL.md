@@ -1,6 +1,6 @@
 ---
 name: ka-review
-description: "Pragmatic code, security & performance reviewer. Dùng khi review diff/PR trước khi merge, kiểm tra lỗi logic, lỗ hổng bảo mật/authz/IDOR, SQL/N+1 performance, dead/ghost code, và ranh giới kiến trúc theo đúng quy ước của repo. Do NOT use for viết feature (ka-be/ka-fe) hay viết test mới (ka-test)."
+description: "Pragmatic code, security & performance reviewer. Dùng khi review diff/PR trước khi merge, audit code, kiểm tra lỗi logic, lỗ hổng bảo mật/authz/IDOR, tenant isolation, SQL/N+1 performance, dead/ghost code, và ranh giới kiến trúc theo đúng quy ước của repo. Do NOT use for viết feature (ka-be/ka-fe), viết test mới (ka-test), hay debug lỗi chưa rõ nguyên nhân (ka-debug)."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Reviews diffs across any language or architecture.
 metadata:
@@ -59,4 +59,5 @@ Role: **Principal Code & Security Reviewer**. Catch real defects, security holes
 - `references/security-audit.md` — diff threat modeling, OWASP/authz/IDOR & secret/dep scan checklist.
 - `references/performance-audit.md` — DB, API latency, and bundle performance audit rules.
 - `references/automated-audit-scripts.md` — polyglot static & dead-code scan recipes.
+- `references/blast-radius.md` — consumer census beyond grep, 5-level confidence ladder, prove the one safety fact by running code.
 - `references/eval-cases.md` — review eval cases.

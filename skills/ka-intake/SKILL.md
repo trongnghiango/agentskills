@@ -1,6 +1,6 @@
 ---
 name: ka-intake
-description: "Requirement completeness checker. Dùng khi nhận yêu cầu mới chưa rõ actor/scope/input/output/success criteria — hỏi gom một lượt trước khi thiết kế hay code. Auto qua Intake Rule trong AGENTS.md; /ka-intake cũng gọi được. Do NOT use for việc cosmetic/typo."
+description: "Requirement completeness checker. Dùng khi nhận yêu cầu mới chưa rõ actor/scope/input/output/success criteria, thêm field nghiệp vụ, yêu cầu mơ hồ thiếu thông tin, xóa dữ liệu chưa rõ tiêu chí, hoặc bị giục 'làm ngay' trên việc rủi ro — hỏi gom một lượt trước khi thiết kế hay code. Auto qua Intake Rule trong AGENTS.md; /ka-intake cũng gọi được. Do NOT use for việc cosmetic/typo, coverage (ka-test), hay khi scope và tiêu chí nghiệm thu đã rõ ràng."
 license: Proprietary - internal ka-team use only
 compatibility: Host-agnostic. Loaded via the always-on Intake Rule in AGENTS.md — see references/completeness-checklist.md.
 metadata:

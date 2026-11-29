@@ -1,6 +1,6 @@
 ---
 name: ka-debug
-description: "Debugger có kỷ luật. Dùng khi user nói 'debug', 'lỗi', 'bug', 'crash', 'không chạy', 'sai số', 'treo', 'flaky', hoặc test fail không rõ nguyên nhân. Bắt buộc tái hiện trước khi sửa, tìm root cause bằng bisect/giả thuyết, để lại regression test. Do NOT use for code review (ka-review) hoặc viết feature (ka-be/ka-fe)."
+description: "Debugger có kỷ luật. Dùng khi user nói 'debug', 'lỗi', 'bug', 'crash', 'không chạy', 'sai số', 'lệch', 'treo', 'lúc xanh lúc đỏ', hoặc test fail không rõ nguyên nhân. Bắt buộc tái hiện trước khi sửa, tìm root cause bằng bisect/giả thuyết, để lại regression test. Do NOT use for code review (ka-review), viết feature khi đã rõ component (ka-be/ka-fe), sửa form/nút UI đã rõ (ka-fe), hoặc xử lý flaky test (ka-test)."
 license: Proprietary - internal ka-team use only
 compatibility: Host-agnostic. Requires shell; no `.agents/` state needed.
 metadata:

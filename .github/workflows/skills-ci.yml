@@ -15,12 +15,18 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - run: python3 scripts/lint-skills.py
+      - name: safety rule pins
+        run: |
+          python3 scripts/check-rule-pins.py
+          bash scripts/test-rule-pins.sh
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - run: for f in runtime-templates/*.js; do node --check "$f"; done
       - name: skill routing evals (static)
         run: node scripts/run-evals.mjs
+      - name: documented facts match the repo
+        run: node scripts/sync-facts.mjs --check
       - name: state-manager gate test
         run: bash scripts/test-state-manager.sh
       - name: secret scan

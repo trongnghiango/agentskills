@@ -66,7 +66,7 @@ agentskills/
 │   ├── enable-intake.py        # Chỉ chèn/gỡ quy tắc Intake vào AGENTS.md của dự án
 │   ├── lint-skills.py          # Kiểm tra cấu trúc, giới hạn dòng, đường dẫn tự chứa & chống rò rỉ
 │   ├── run-evals.mjs           # Kiểm tra eval tĩnh, lexical heuristic & LLM routing
-│   └── test-state-manager.sh   # 55 bài test cho state-manager (lite + full)
+│   └── test-state-manager.sh   # 63 bài test cho state-manager (lite + full)
 ├── standards/
 │   └── ENGINEERING_PRINCIPLES.md
 └── templates/
@@ -98,5 +98,5 @@ Chi tiết xem tại [NEW_PROJECT_SETUP.md](file:///home/ka/Repos/github.com/tro
 python3 scripts/lint-skills.py                # Lint 13 skills + kiểm tra đường dẫn & rò rỉ
 node scripts/run-evals.mjs                    # Kiểm tra tĩnh toàn bộ eval cases
 node scripts/run-evals.mjs --mode heuristic   # Đo baseline phân tách từ khoá offline
-bash scripts/test-state-manager.sh            # Chạy 55 tests cho state-manager runtime
+bash scripts/test-state-manager.sh            # Chạy 63 tests cho state-manager runtime
 ```

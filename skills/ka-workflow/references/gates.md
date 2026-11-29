@@ -10,17 +10,30 @@ Gates are enforced by `.agents/scripts/state-manager.js`, not by prompt discipli
 > [!IMPORTANT]
 > `--approved-by-user` must contain the user's actual reply. Never fill it from your own inference, a previous turn, or a generic "approved". The audit log makes fabricated approvals visible in review; treat a fabricated approval as a drift incident.
 
+## Decision trail
+
+Every feature can append a reviewable row instead of relying on chat history:
+
+```bash
+node .agents/scripts/state-manager.js note --feature <slug> --decision "chose lite profile" \
+  --why "single service, no UI" --evidence "commit 3a9f1c2" --result "tests green"
+```
+
+Writes `.agents/memory/decisions.tsv` (`ts | feature | state | decision | why | evidence | result`). Cells starting with `=`, `+`, `-`, `@`, or `"` are prefixed with `'` to block spreadsheet formula injection. `evidence_history[]` in the feature state keeps past stage evidence instead of overwriting `last_evidence`.
+
 ## Gate list
 
 * **`ADR_APPROVAL_ON_COMPLEX`** (state `ADR_GATE`, human): when `route == COMPLEX_MODE`, present the ADR (`docs/adr/ADR-<n>-<slug>.md`, template in `../ka-plan/templates/ADR.md`). An ADR without "Options considered" or "Consequences" is not approvable.
 * **`TEST_EVIDENCE_GATE`** (state `TEST_GATE`, script-verified): every build action (`EXECUTE_BE/FE/SCHEMA/CONTRACT/TEST`) lands here — there is no path from build to review that skips tests.
   ```bash
-  node .agents/scripts/state-manager.js test --feature <slug> --phase red   --cmd "pnpm vitest run src/orders"   # must fail
+  node .agents/scripts/state-manager.js test --feature <slug> --phase red   --cmd "pnpm vitest run src/orders" --expect "AssertionError"   # must fail for the expected reason
   # ...implement...
-  node .agents/scripts/state-manager.js test --feature <slug> --phase green --cmd "pnpm vitest run src/orders"   # must pass
+  node .agents/scripts/state-manager.js test --feature <slug> --phase green --cmd "pnpm vitest run src/orders"                             # must pass
   node .agents/scripts/state-manager.js update --feature <slug> --proposal PASS --cases "cancel delivered order; cancel twice"
   ```
   No RED is possible (pure refactor, config, docs, styling)? Use `--skip-red "<reason>"` **with** `--approved-by-user`. A RED run recorded after a GREEN run invalidates that GREEN. See `../ka-test/references/tdd-loop.md`.
+
+  **RED must fail for the right reason.** `--expect "<literal>"` (or `--expect-regex "<pattern>"`) matches the full, ANSI-stripped output; a mismatch is refused with exit 3. Exit codes 124/125/126/127 (timeout, not executable, command not found) never count as a RED assertion. The `full` profile sets `"require_expect": true` on `TEST_GATE`, so an unprobed RED is refused with exit 2; `lite` keeps it optional.
 * **`REVIEW_GATE`** (human): present the walkthrough/diff (backend: must contain the **Security & Isolation Code Diff** section). Transitions: `APPROVE`/`SUCCESS_NO_UI` → `BUILD_DONE`, `SUCCESS_WITH_UI` → `BE_FE_GATE_ON_UI`, `REQUEST_CHANGES` → `LOCKED_DECISION`. In `full` profile run a `ka-review` pass before presenting.
 * **`BE_FE_GATE_ON_UI`** (human): approve starting frontend work. `APPROVE` → `LOCKED_DECISION` (then `EXECUTE_FE`), `SKIP_UI` → `BUILD_DONE`.
 * **`DEPLOYMENT_GATE`** (human): every `ops` action passes here, including `EXECUTE_OPS` straight from `LOCKED_DECISION`. Present env + rollback plan; this is in addition to the tier-4 type-to-confirm in the Execute stage of `ka-workflow`.

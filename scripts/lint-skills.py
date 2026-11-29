@@ -7,6 +7,7 @@
 - Cấm tham chiếu trực tiếp standards/ từ trong SKILL.md (đảm bảo symlink skills/ độc lập)
 - Cấm rò rỉ tên dự án nội bộ riêng tư (danh sách tại scripts/private-leak-terms.txt) vào repo skill chung
 """
+import argparse
 import glob
 import os
 import re
@@ -23,6 +24,7 @@ LOCAL_REF = re.compile(
     r"`((?:\.\./[a-z0-9-]+/)?(?:references|templates|examples|assets)/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+|\.\./[a-z0-9-]+/SKILL\.md)`"
 )
 ROOT_ONLY_REF = re.compile(r"`(standards/[A-Za-z0-9._/-]+)`")
+MD_LINK = re.compile(r"\]\((\.\.?/[^)#\s]+)\)")
 LEAK_TERMS_FILE = os.path.join("scripts", "private-leak-terms.txt")
 
 errors, warns, rows = [], [], []
@@ -89,7 +91,9 @@ def check_private_leaks(root: str) -> None:
 
 
 def main() -> int:
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ap = argparse.ArgumentParser(description="Lint the ka-* skill suite.")
+    ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    root = os.path.abspath(ap.parse_args().root)
     skills_root = os.path.join(root, "skills")
     check_private_leaks(root)
 
@@ -103,8 +107,8 @@ def main() -> int:
             continue
         fm_raw = text.split("---")[1]
         seen_keys = set()
-        for key_match in re.finditer(r"^(\s*[a-zA-Z0-9_-]+)\s*:", fm_raw, re.M):
-            k = key_match.group(1)
+        for key_match in re.finditer(r"^([ \t]*[a-zA-Z0-9_-]+)[ \t]*:", fm_raw, re.M):
+            k = key_match.group(1).strip()
             if k in seen_keys:
                 errors.append(f"{rel}: trùng lặp YAML key '{k.strip()}' trong frontmatter")
             seen_keys.add(k)
@@ -145,6 +149,18 @@ def main() -> int:
             resolved = os.path.normpath(os.path.join(base, ref))
             if not resolved.startswith(skills_root + os.sep) or not os.path.exists(resolved):
                 errors.append(f"{rel}: đường dẫn nội bộ không tồn tại trong skills/: '{ref}'")
+
+        # Relative Markdown links must resolve inside skills/ too, or a global
+        # symlink of skills/ breaks them.
+        for md_path in glob.glob(os.path.join(base, "**", "*.md"), recursive=True):
+            md_rel = os.path.relpath(md_path, root)
+            md_text = open(md_path, encoding="utf-8").read()
+            for ref in set(MD_LINK.findall(md_text)):
+                if any(c in ref for c in "<>*{}"):
+                    continue
+                resolved = os.path.normpath(os.path.join(os.path.dirname(md_path), ref))
+                if not resolved.startswith(skills_root + os.sep) or not os.path.exists(resolved):
+                    errors.append(f"{md_rel}: link '{ref}' không tồn tại trong skills/")
 
     print(f"{'skill':16} {'desc':>5} {'lines':>6}  ver")
     for name, length, lines, has_ver in rows:

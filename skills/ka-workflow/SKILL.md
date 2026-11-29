@@ -1,6 +1,6 @@
 ---
 name: ka-workflow
-description: "Feature lifecycle orchestrator & risk-tiered router. Dùng khi cần điều phối feature nhiều bước (design → build → test → review → deploy), hỏi 'đang ở đâu', hoặc định tuyến backend/frontend/schema/contract/test/ops có kiểm soát rủi ro. Tự thích nghi: chạy không cần setup hoặc khóa chặt qua state-manager. Do NOT use for câu hỏi thiết kế thuần (ka-plan) hay sửa 1 việc nhỏ."
+description: "Feature lifecycle orchestrator & risk-tiered router. Dùng khi cần điều phối feature nhiều bước (design → build → test → review → deploy), hỏi 'đang ở đâu', 'bước tiếp theo', resume feature dở dang, hoặc định tuyến backend/frontend/schema/contract/test/ops có kiểm soát rủi ro. Tự thích nghi: chạy không cần setup hoặc khóa chặt qua state-manager. Do NOT use for câu hỏi thiết kế thuần (ka-plan) hay sửa 1 việc nhỏ."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Works zero-setup in any repo (Tier 1), or enforces mechanical gates when `.agents/scripts/state-manager.js` is present (Tier 2).
 metadata:
@@ -30,7 +30,8 @@ Diagrams: `assets/architecture-overview.mermaid`, `assets/lifecycle-state-machin
 ```bash
 node .agents/scripts/state-manager.js list
 node .agents/scripts/state-manager.js get    --feature <slug>
-node .agents/scripts/state-manager.js test   --feature <slug> --phase red|green --cmd "<native test cmd>"
+node .agents/scripts/state-manager.js test   --feature <slug> --phase red|green --cmd "<native test cmd>" [--expect "<assertion text>"]
+node .agents/scripts/state-manager.js note   --feature <slug> --decision "<what>" --why "<reason>" --evidence "<pointer>" --result "<state>"
 node .agents/scripts/state-manager.js update --feature <slug> --proposal <KEY> [--approved-by-user "<reply>"]
 ```
 
