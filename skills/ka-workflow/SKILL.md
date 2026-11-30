@@ -75,5 +75,6 @@ Keep stops proportional to blast radius — batch adjacent review + completion c
 ## References
 - `references/gates.md` — gate definitions, batching rules, and `lite` vs `full` profiles.
 - `references/option-schemas.md` — payload schemas per action.
+- `references/multi-agent-orchestration.md` — optional fan-out/race/arena/adversarial contract, isolation and aggregation rules.
 - `references/eval-cases.md` — routing & risk-tier evals.
 - `assets/architecture-overview.mermaid`, `assets/lifecycle-state-machine.mermaid`.
