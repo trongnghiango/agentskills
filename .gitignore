@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.research/
+node_modules/
+.agents/memory/
+*.log
+.DS_Store
