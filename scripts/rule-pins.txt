@@ -7,3 +7,5 @@ skills/git-guardian/SKILL.md :: Force pushing (`--force`, `-f`) is strictly bann
 skills/ka-ops/SKILL.md :: STOP and require the user to type `ops`
 skills/ka-db-schema/SKILL.md :: STOP and ask the user to explicitly confirm
 skills/ka-intake/SKILL.md :: Safety floor in Fast-Track Mode (non-negotiable)
+skills/ka-pr/SKILL.md :: Never `git push --force`
+skills/ka-verify/SKILL.md :: never `pkill` by name

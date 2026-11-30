@@ -1,64 +1,72 @@
-# Context Handoff — v7.0 Universal Adaptive Skills Suite
+# Context Handoff — v7.3.0 PR-lifecycle skills suite
 
 ## Focus
-Merge/release the v7.0 universal adaptive `ka-*` skill suite into `main` and optionally run live LLM semantic routing evaluations (`--mode llm`) and pilot tests on real repositories.
+Continue from the released v7.3.0 suite: optionally validate routing with a live LLM (`--mode llm`), and add multi-agent orchestration only when a real task needs it.
 
 ## Handoff reason
-`user-initiated`
+`phase-complete`
 
 ## Repo state
-- **Branch**: `feature/skills-feasibility-hardening` (synced with `origin/feature/skills-feasibility-hardening`, 18 commits ahead of `main` at `6c5b8eb`)
-- **HEAD commit**: `f9f4241aacc31d00b62eef776a3e1a31ee0e1991` (`docs: rewrite README, AGENTS, setup and architecture guides for v7 universal suite`)
-- **Working tree (`git status --short` prior to writing handoff)**: clean (only `docs/handoff/` added by this handoff)
+- **Branch**: `main`, synced with `origin/main`
+- **HEAD commit**: `6655daf9ea69cbe0ca317449e8af77e4d0ec0ffe` (`feat: v7.3.0 ka-pr ...`)
+- **Tags pushed**: `v7.1.0`, `v7.2.0`, `v7.3.0`
+- **Working tree**: clean apart from this handoff
 
 ## State
-The `ka-*` skill suite has been refactored and hardened to **v7.0 (Universal & Adaptive)**: reduced to 13 self-contained, host-agnostic skills with zero deprecated alias clutter, zero private project leaks, Follow-the-Repo stack adaptation, mechanical Tier-2 gate enforcement in `state-manager.js`, and default zero-setup Tier-1 execution across any IT project. All static linters, evals, and 52 runtime assertions pass cleanly; the branch is ready to be squash-merged into `main`.
+The suite is at **15 host-agnostic skills** with two execution tiers, mechanical T2 gates, 85 eval cases, CI-enforced facts and safety pins, and two new lifecycle skills: `ka-verify` (project-local verification skill + feature map) and `ka-pr` (open PR, red CI, conflicts, review comments). v7.1–v7.3 merged via squash after green CI on each branch.
 
 ## Verification
-- **Last known result**: PASS
-  - `lint-skills.py`: `13 skill | 0 error | 0 warn`
-  - `run-evals.mjs`: `skills: 13 | eval cases: 72 | catalog: ~1027 tokens | static: 0 error, 0 warn`
-  - `test-state-manager.sh`: `state-manager tests: 52 passed, 0 failed`
-- **Exact re-verify command**:
+- **Last known result**: PASS (locally and on GitHub Actions for `6655daf`)
+- Exact command:
   ```bash
-  python3 scripts/lint-skills.py && node scripts/run-evals.mjs && bash scripts/test-state-manager.sh
+  python3 scripts/lint-skills.py
+  bash scripts/test-lint-skills.sh
+  python3 scripts/check-rule-pins.py && bash scripts/test-rule-pins.sh
+  node scripts/run-evals.mjs
+  node scripts/run-evals.mjs --mode heuristic
+  bash scripts/test-state-manager.sh
+  node scripts/sync-facts.mjs --check
   ```
+- **Numbers**: lint `15 skill | 0 error | 0 warn`; lint fixtures `6/6`; rule pins `9 checked` + `6/6`; evals `85 cases`, catalog `~1454 tokens`; heuristic `77/79 (97.5%)`; runtime `63 passed`; facts check passes.
 
 ## Constraints
-- **Zero private project leaks**: Never introduce proprietary/internal project names or package scopes into this shared repository (enforced automatically by `scripts/lint-skills.py`).
-- **Self-contained `skills/`**: Every file referenced inside `skills/<name>/SKILL.md` must resolve within `skills/` so global symlinking (`~/.agents/skills/`) never breaks.
-- **Non-bypassable Tier 3–4 safety floor**: Fast-track and autonomous modes may auto-confirm Tier 1–2 only; destructive DB changes (`ka-db-schema`) and live deployments (`ka-ops`) must always require explicit user confirmation + rollback plan.
-- **IDE Markdown Editor caution**: Avoid opening/saving `.md` files with WYSIWYG Markdown extensions while AI edits are on disk; use the standard `Text Editor` to prevent buffer auto-merge duplication.
+- **Zero private project leaks**: denylist lives in `scripts/private-leak-terms.txt`; lint fails on a missing/empty list.
+- **Self-contained `skills/`**: every backticked reference and relative Markdown link must resolve inside `skills/`.
+- **Non-bypassable Tier 3–4**: destructive schema and live ops always require explicit typed confirmation + rollback plan; fast-track may auto-confirm Tier 1–2 only.
+- **Single snippet source**: `templates/AGENTS.md.snippet` with three marker pairs; `init-workflow.js` upserts all, `enable-intake.py` extracts intake only.
+- **No force push** (`git-guardian` R4); history rewrites of published branches need explicit user approval.
 
 ## Risk context
-- **Current operation (`ka-handoff` / doc write)**: Tier 1 (low risk).
-- **Upcoming `main` merge (`git-guardian` DANGEROUS/WARNING)**: Requires explicit user confirmation; prefer **Squash and Merge** so intermediate fix commits on `feature/skills-feasibility-hardening` collapse into a single clean v7.0 release commit on `main`.
+- **Current operation**: documentation/handoff (Tier 1).
+- **Next risky operation if any**: none planned; a future `--mode llm` run only reads an external endpoint.
 
 ## Artifacts
-- Core architecture & agent rules: `AGENTS.md`, `README.md`, `SKILL_THEME.md`, `NEW_PROJECT_SETUP.md`, `standards/ENGINEERING_PRINCIPLES.md`
-- Tier-2 runtime & bootstrapper: `runtime-templates/state-manager.js`, `runtime-templates/workflow.json`, `runtime-templates/workflow.lite.json`, `scripts/init-workflow.js`
-- Quality & CI suite: `scripts/lint-skills.py`, `scripts/run-evals.mjs`, `scripts/test-state-manager.sh`, `.github/workflows/skills-ci.yml`
-- Key commits on branch: `48b6405`, `ec3443d`, `d9012da`, `592a3e4`, `6316e94`, `cfd90b4`, `b4a6ab2`, `f9f4241`
+- Core rules: `AGENTS.md`, `README.md`, `SKILL_THEME.md`, `NEW_PROJECT_SETUP.md`, `standards/ENGINEERING_PRINCIPLES.md`
+- New skills: `skills/ka-verify/`, `skills/ka-pr/`
+- Self-testing: `scripts/sync-facts.mjs`, `scripts/rule-pins.txt`, `scripts/check-rule-pins.py`, `scripts/test-lint-skills.sh`, `scripts/test-rule-pins.sh`
+- Runtime: `runtime-templates/state-manager.js` (`--expect`, `note`, `evidence_history`), `runtime-templates/workflow.json` (`require_expect` in full)
+- Research: `docs/research/pstack-vs-agentskills-2026-11-29.md` (historical, numbers from v7.0 era)
 
 ## Decisions
-- **2-Tier Adaptive Execution (Chosen Option B)**: Tier 1 (default) runs zero-setup in any repository without `.agents/` or Node.js; Tier 2 (opt-in via `node scripts/init-workflow.js <repo> [--profile lite|full]`) activates `state-manager.js` with `--feature <slug>` isolation, script-executed RED/GREEN test gates, and `--approved-by-user` audit logs.
-- **13 Universal Skills**: Removed deprecated aliases (`ka-execute`, `ka-think`), eliminated duplicate root templates/standards, enabled `user-invocable: true` across workers, and embedded self-enforced high-risk confirmations directly inside `ka-db-schema` and `ka-ops`.
-- **Follow-the-Repo Principle**: Workers inspect the target repo's existing language, framework, ORM, router, and test runner first rather than imposing a fixed stack or 4-layer ceremony on simple projects.
+- **15 skills, catalog ≤ ~1600 tokens**: new capability goes into a reference unless it has an independent trigger and output (`ka-verify`, `ka-pr` passed that test).
+- **Boundary split**: unit/integration tests → `ka-test`; driving the real app + evidence → `ka-verify`; PR lifecycle and conflict resolution → `ka-pr`; destructive git rules stay in `git-guardian`.
+- **RED must fail for the right reason**: `--expect`/`--expect-regex` probes full, ANSI-stripped output; infrastructure exits 124–127 never count; full profile requires a probe.
+- **Mechanical over prose**: facts, pins, fixtures, and `--approved-by-user` audit logs beat instructions alone.
 
 ## Next steps
-1. Commit `docs/handoff/` on `feature/skills-feasibility-hardening` (or leave untracked if preferred) and **Squash and Merge** `feature/skills-feasibility-hardening` into `main` to replace the outdated `6c5b8eb` tree (which still exposes old private-project reference files).
-2. *(If publishing the repo publicly)*: Scrub historical commits prior to v7.0 (`git filter-repo` or fresh root commit) so removed private-project reference files in `6c5b8eb` cannot be read from old git history.
-3. Run semantic routing evaluation against your production LLM endpoint:
+1. *(Optional)* Run live routing eval when credentials exist:
    `EVAL_BASE_URL=... EVAL_MODEL=... EVAL_API_KEY=... node scripts/run-evals.mjs --mode llm --verbose`
-4. *(Optional hardening)*: Add a lightweight host `PreToolUse` hook to verify `--approved-by-user` quotes against the latest user turn when running Tier-2 workflows autonomously.
+2. *(Optional)* Add multi-agent orchestration (swarm/arena/interrogate) as a **reference** in `ka-workflow` once a real parallel task exercises it; avoid a 16th skill unless the trigger/output is distinct.
+3. *(Optional)* Re-authenticate `gh` (`gh auth login`) to use real PRs instead of direct push + squash merge.
+4. *(Housekeeping)* `origin/chore/agentskills-tdd-hardening` is a divergent pre-v7 snapshot; keep as archive or delete deliberately.
 
 ## Blockers
 N/A
 
 ## Prior handoff
-N/A
+`docs/handoff/2026-11-29-230335_handoff-v7-universal-skills-release.md`
 
 ## Suggested skills
-- `git-guardian` — Safely execute the squash-merge into `main` and clean up merged feature branches.
-- `ka-test` — Guide pilot TDD runs or evaluate `--mode llm` routing accuracy adjustments.
-- `ka-ops` — Configure GitHub branch protection or release tags after merging to `main`.
+- `ka-test` — if adjusting eval cases or routing thresholds.
+- `ka-handoff` — next session packaging.
+- `git-guardian` — before any history rewrite or forced branch operation.
