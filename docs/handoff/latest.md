@@ -8,12 +8,13 @@ Continue from the released v7.3.0 suite: optionally validate routing with a live
 
 ## Repo state
 - **Branch**: `main`, synced with `origin/main`
-- **HEAD commit**: `6655daf9ea69cbe0ca317449e8af77e4d0ec0ffe` (`feat: v7.3.0 ka-pr ...`)
-- **Tags pushed**: `v7.1.0`, `v7.2.0`, `v7.3.0`
+- **HEAD commit**: `f5977f0e434b417f4d8e3704920b2c9bac8f0c91` (`docs(ka-workflow): optional multi-agent orchestration contract (#2)`)
+- **Tags pushed**: `v7.1.0`, `v7.2.0`, `v7.3.0`, `v7.3.1`
+- **PR workflow**: active — `gh` authenticated, remote on HTTPS with a repo-local credential helper; PR #1 and #2 merged with `--match-head-commit`
 - **Working tree**: clean apart from this handoff
 
 ## State
-The suite is at **15 host-agnostic skills** with two execution tiers, mechanical T2 gates, 85 eval cases, CI-enforced facts and safety pins, and two new lifecycle skills: `ka-verify` (project-local verification skill + feature map) and `ka-pr` (open PR, red CI, conflicts, review comments). v7.1–v7.3 merged via squash after green CI on each branch.
+The suite is at **15 host-agnostic skills** with two execution tiers, mechanical T2 gates, 85 eval cases, CI-enforced facts, safety pins, and a 95% routing floor. Two lifecycle skills were added: `ka-verify` (project-local verification skill + feature map) and `ka-pr` (open PR, red CI, conflicts, review comments). Multi-agent orchestration lives as an optional contract under `ka-workflow`, not as a 16th skill.
 
 ## Verification
 - **Last known result**: PASS (locally and on GitHub Actions for `6655daf`)
@@ -23,7 +24,7 @@ The suite is at **15 host-agnostic skills** with two execution tiers, mechanical
   bash scripts/test-lint-skills.sh
   python3 scripts/check-rule-pins.py && bash scripts/test-rule-pins.sh
   node scripts/run-evals.mjs
-  node scripts/run-evals.mjs --mode heuristic
+  node scripts/run-evals.mjs --mode heuristic --min-pct 95
   bash scripts/test-state-manager.sh
   node scripts/sync-facts.mjs --check
   ```
@@ -45,6 +46,7 @@ The suite is at **15 host-agnostic skills** with two execution tiers, mechanical
 - New skills: `skills/ka-verify/`, `skills/ka-pr/`
 - Self-testing: `scripts/sync-facts.mjs`, `scripts/rule-pins.txt`, `scripts/check-rule-pins.py`, `scripts/test-lint-skills.sh`, `scripts/test-rule-pins.sh`
 - Runtime: `runtime-templates/state-manager.js` (`--expect`, `note`, `evidence_history`), `runtime-templates/workflow.json` (`require_expect` in full)
+- Orchestration contract: `skills/ka-workflow/references/multi-agent-orchestration.md`
 - Research: `docs/research/pstack-vs-agentskills-2026-11-29.md` (historical, numbers from v7.0 era)
 
 ## Decisions
@@ -56,9 +58,8 @@ The suite is at **15 host-agnostic skills** with two execution tiers, mechanical
 ## Next steps
 1. *(Optional)* Run live routing eval when credentials exist:
    `EVAL_BASE_URL=... EVAL_MODEL=... EVAL_API_KEY=... node scripts/run-evals.mjs --mode llm --verbose`
-2. *(Optional)* Add multi-agent orchestration (swarm/arena/interrogate) as a **reference** in `ka-workflow` once a real parallel task exercises it; avoid a 16th skill unless the trigger/output is distinct.
-3. *(Optional)* Re-authenticate `gh` (`gh auth login`) to use real PRs instead of direct push + squash merge.
-4. *(Housekeeping)* `origin/chore/agentskills-tdd-hardening` is a divergent pre-v7 snapshot; keep as archive or delete deliberately.
+2. *(Housekeeping)* `origin/chore/agentskills-tdd-hardening` is a divergent pre-v7 snapshot; keep as archive or delete deliberately.
+3. *(Optional)* Exercise the orchestration contract on a real parallel task and tighten it from that run; only then consider a standalone skill.
 
 ## Blockers
 N/A
