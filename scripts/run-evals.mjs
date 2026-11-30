@@ -228,7 +228,11 @@ async function llmMode(skills) {
         headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
         body: JSON.stringify(body),
       })
-      const json = await res.json()
+      const raw = await res.text()
+      // Some OpenAI-compatible gateways append an SSE sentinel ("data: [DONE]") to
+      // a non-streamed JSON body; keep only the JSON payload.
+      const cut = raw.indexOf('data:')
+      const json = JSON.parse(cut === -1 ? raw : raw.slice(0, cut).trim())
       answer = String(json?.choices?.[0]?.message?.content ?? '').trim().split(/\s+/)[0].replace(/[^a-z0-9-]/gi, '') || 'EMPTY'
     } catch (err) {
       answer = `ERROR:${err.message}`

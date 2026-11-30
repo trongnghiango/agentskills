@@ -5,7 +5,7 @@ Chạy các prompt sau để kiểm tra routing và hành vi. Kỳ vọng: skill
 | # | Prompt | should_trigger | Ghi chú |
 |---|---|---|---|
 | 1 | "viết test cho module thanh toán" | true | test-first, hỏi case biên |
-| 2 | "fix bug này rồi thêm test" | true | test tái hiện trước khi sửa |
+| 2 | "viết regression test cho bug validate email vừa sửa" | true | test tái hiện trước khi sửa |
 | 3 | "coverage đang 40%, làm sao tăng" | true | coverage là tín hiệu, không phải mục tiêu |
 | 4 | "test này flaky, chạy lại là xanh" | true | quarantine, tìm race, không re-run |
 | 5 | "set up Playwright và CI" | false | thuộc `ka-ops` |
