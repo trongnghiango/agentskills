@@ -6,6 +6,7 @@
  *   static (mặc định, offline): kiểm tra cú pháp eval-cases.md, độ phủ, trùng lặp, slash-command lệch.
  *   heuristic (offline): chấm điểm khớp từ khoá + anti-trigger giữa prompt và description để đo độ chồng chéo catalog.
  *   llm: gọi endpoint OpenAI-compatible để đo routing thật trên model.
+ *   --min-pct <n>: heuristic mode fails when accuracy drops below n% (CI floor).
  *        EVAL_BASE_URL=https://.../v1 EVAL_MODEL=... EVAL_API_KEY=... node scripts/run-evals.mjs --mode llm
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
@@ -18,6 +19,7 @@ const args = process.argv.slice(2)
 const mode = args.includes('--mode') ? args[args.indexOf('--mode') + 1] : 'static'
 const limit = args.includes('--limit') ? Number(args[args.indexOf('--limit') + 1]) : 0
 const verbose = args.includes('--verbose')
+const minPct = args.includes('--min-pct') ? Number(args[args.indexOf('--min-pct') + 1]) : 0
 const MIN_CASES = 3
 
 function frontmatter(text) {
@@ -185,8 +187,13 @@ function heuristicMode(skills) {
       }
     }
   }
-  const pct = total ? ((ok / total) * 100).toFixed(1) : '0.0'
+  const pctNum = total ? (ok / total) * 100 : 0
+  const pct = pctNum.toFixed(1)
   console.log(`heuristic lexical baseline: ${ok}/${total} (${pct}%) — dùng --mode llm để đo semantic routing thật`)
+  if (minPct && pctNum < minPct) {
+    console.error(`ERROR: routing ${pct}% is below the ${minPct}% floor; fix the skill descriptions or eval cases before merging.`)
+    return 1
+  }
   return 0
 }
 

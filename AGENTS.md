@@ -28,7 +28,7 @@ Run all checks after modifying any skill, template, or runtime script:
 | Static Evals | `node scripts/run-evals.mjs` | Validates all `eval-cases.md` files and catalog token footprint. |
 | Fact Sync | `node scripts/sync-facts.mjs --check` | Fails when numbers quoted in README/AGENTS/setup docs drift from the real skill, eval, and assertion counts. |
 | Rule Pins | `python3 scripts/check-rule-pins.py && bash scripts/test-rule-pins.sh` | Fails when a pinned Tier 3–4 safety sentence disappears, plus fixture tests proving each failure mode fires. |
-| Heuristic Routing | `node scripts/run-evals.mjs --mode heuristic` | Offline lexical routing check (`--mode llm` tests against an OpenAI-compatible model endpoint). |
+| Heuristic Routing | `node scripts/run-evals.mjs --mode heuristic --min-pct 95` | Offline lexical routing check; CI fails below the 95% floor (`--mode llm` tests a real model endpoint). |
 | Runtime Tests | `bash scripts/test-state-manager.sh` | 63 assertions covering `lite` + `full` profiles, human gate quotes, and script-run RED/GREEN gates. |
 | Init Target Repo | `node scripts/init-workflow.js <repo> --profile lite` | Bootstraps optional Tier-2 `.agents/` runtime + `AGENTS.md` intake block in 1 command. |
 
