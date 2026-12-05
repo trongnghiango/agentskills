@@ -34,3 +34,8 @@ skills/ka-handoff/SKILL.md :: Tree SHA` (`git rev-parse HEAD^{tree}`) fingerprin
 skills/ka-workflow/SKILL.md :: HARD STOP` — never auto-overwrite.
 skills/ka-workflow/SKILL.md :: A `Tree SHA` mismatch on an otherwise clean tree is `DIVERGED`, not `FORWARD_DRIFT`
 skills/ka-workflow/SKILL.md :: node .agents/scripts/state-manager.js pickup
+
+# v7.5.1 — squash-merge anchor safety. A handoff anchored to a PR-branch commit is
+# orphaned by `--squash --delete-branch`, so a fresh clone reads a false DIVERGED.
+skills/ka-handoff/SKILL.md :: anchor `HEAD` **and** `Tree SHA` to the merge-base
+skills/ka-handoff/SKILL.md :: `gh pr merge --squash --delete-branch`

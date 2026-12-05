@@ -29,7 +29,7 @@ Run all checks after modifying any skill, template, or runtime script:
 | Fact Sync | `node scripts/sync-facts.mjs --check` | Fails when numbers quoted in README/AGENTS/setup docs drift from the real skill, eval, and assertion counts. |
 | Rule Pins | `python3 scripts/check-rule-pins.py && bash scripts/test-rule-pins.sh` | Fails when a pinned Tier 3–4 safety sentence disappears, plus fixture tests proving each failure mode fires. |
 | Heuristic Routing | `node scripts/run-evals.mjs --mode heuristic --min-pct 95` | Offline lexical routing check; CI fails below the 95% floor (`--mode llm` tests a real model endpoint). |
-| Runtime Tests | `bash scripts/test-state-manager.sh` | 196 assertions covering `lite` + `full` profiles, human gate quotes, script-run RED/GREEN gates, and byte-exact `enable-intake.py` upsert. |
+| Runtime Tests | `bash scripts/test-state-manager.sh` | 206 assertions covering `lite` + `full` profiles, human gate quotes, script-run RED/GREEN gates, and byte-exact `enable-intake.py` upsert. |
 | Init Target Repo | `node scripts/init-workflow.js <repo> --profile lite` | Bootstraps optional Tier-2 `.agents/` runtime + `AGENTS.md` intake block in 1 command. |
 | Lint Negative Fixtures | `bash scripts/test-lint-skills.sh` | Proves each lint rule actually fails on a planted violation (no silent-pass checks). |
 | Eval Parser Self-Test | `node scripts/test-run-evals.mjs` | Proves the heuristic anti-trigger parser and `--min-pct` floor fail loudly. |

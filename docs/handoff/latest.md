@@ -10,16 +10,16 @@ Ship v7.5.0 across 15 host-agnostic skills: cold-start session pickup (`state-ma
 
 ## Repo state
 
-- **Branch**: `feat/v7.5-seamless-continuity` — ahead 1, behind 0 vs `main` (not yet pushed, so no upstream)
-- **HEAD**: `a757088e00d8e589aba3bb7cfda27aa344f94943` — `feat(v7.5.0): zero-drop session continuity, anti-pollution handoff, 10x suite speedup`
-- **Tree SHA**: `d57a415edceb60c033fca91ee10fd0220b6a6087`
+- **Branch**: `feat/v7.5-seamless-continuity` — ahead 3, behind 0 vs `origin/main` (pushed; PR #7 open)
+- **HEAD**: `ffbbb71afbefea25cea8ed2833ddece232488cc2` — `chore(v7.4.0): final polish & adversarial self-hardening (#6)` (merge-base of this branch and `origin/main`)
+- **Tree SHA**: `f3756ca25fb80661129918f423e04855c7100837` (tree of that merge-base)
 - **Dirty**: `clean`
 
-`pickup` here reports `FORWARD_DRIFT` (exactly 1 commit ahead, clean fast-forward) — and that is correct by design: a handoff is committed *after* the state it records, so the commit carrying this file is always one commit beyond its own anchor. Chasing a `CLEAN_MATCH` fixed point would require embedding the file's own SHA inside itself. `DIVERGED` is the verdict that must never be wrong.
+Anchored to the merge-base on purpose: this PR merges with `--squash --delete-branch`, which creates a new commit on `main` whose parent is `ffbbb71` and deletes every PR-branch commit. Anchoring to a branch SHA would make a fresh clone of `main` read `DIVERGED: handoff HEAD does not exist` — a false data-loss alarm. On this branch `pickup` therefore reports `FORWARD_DRIFT` (3 commits past the anchor, clean fast-forward), which is correct; on `main` after the squash it becomes `CLEAN_MATCH`.
 
 ## State
 
-All four v7.5.0 work items are implemented and every gate is green locally. Nothing is pushed; PR is not open yet. The branch is feature-complete pending one commit, an adversarial self-break pass, and PR creation.
+PR #7 is open against `main` with CI green; the branch is pushed and pushed again after the v7.5.1 pickup-repair commit. All four v7.5.0 work items are implemented and every gate is green locally. Three `pickup` defects found by running it on the real branch are fixed and pinned by tests: the `Next steps #1` parser dropped its four Ready-to-Execute sub-bullets, the `Verification` extractor kept trailing `# comments` so joining the gates with `&&` commented out every command after the first, and the handoff anchor pointed at a PR-branch commit that `--squash --delete-branch` orphans. Nothing is left to implement — only the squash merge remains.
 
 ## Contract & Invariants
 
@@ -29,12 +29,12 @@ All four v7.5.0 work items are implemented and every gate is green locally. Noth
 - **Handoff is Locked Current Truth only** — no conversation diary, no rejected drafts; abandoned directions survive only as one-line `Dead ends`. Breaks: the next session acts on superseded context and repeats a killed approach.
 - **`pickup` compares HEAD *and* Tree SHA** — a clean tree with a different `Tree SHA` is `DIVERGED`, not progress. Breaks: silently writing over lost or corrupted work.
 - **DIVERGED is a hard stop** — recovery is `git restore --source=<handoff_head>`, never `git reset --hard`. Breaks: irreversible loss of uncommitted work (git-guardian R2/R8).
-- **Facts are computed, never hand-written** — `sync-facts.mjs` derives skills / eval cases / catalog tokens / runtime assertions / 27 rule pins from real scripts. Breaks: documentation silently lies about the repo.
+- **Facts are computed, never hand-written** — `sync-facts.mjs` derives skills / eval cases / catalog tokens / runtime assertions / 29 rule pins from real scripts. Breaks: documentation silently lies about the repo.
 - **Zero runtime dependencies** — Node core + Python stdlib + PyYAML only. Breaks: every Tier-1 zero-setup adoption path.
 
 ## Verification
 
-- **Last known result**: `PASS` — full gate chain green: 90 eval cases, ~1462 catalog tokens, 196 runtime assertions, 27 rule pins, `0 error / 0 warn` on every check
+- **Last known result**: `PASS` — full gate chain green: 90 eval cases, ~1462 catalog tokens, 206 runtime assertions, 29 rule pins, `0 error / 0 warn` on every check
 - **Re-verify command**:
   ```bash
   python3 scripts/lint-skills.py                      # 15 skill | 0 error | 0 warn
@@ -70,7 +70,7 @@ All four v7.5.0 work items are implemented and every gate is green locally. Noth
 - `runtime-templates/state-manager.js` — read-only `pickup [--feature] [--json]` command
 - `scripts/test-state-manager.sh` — 73 new assertions incl. the delete-half-of-`src/` disaster test
 - `scripts/sync-facts.mjs` + `scripts/test-sync-facts.mjs` + `scripts/test-sync-facts.sh` — dual CLI/pure-module refactor and the fast suite
-- `scripts/rule-pins.txt` — 21 → 27 pins (anti-pollution, Tree SHA, HARD STOP, pickup)
+- `scripts/rule-pins.txt` — 29 pins (anti-pollution, Tree SHA, HARD STOP, pickup, squash-merge anchor safety)
 - `templates/AGENTS.md.snippet` — cold-start pickup bullet in the gate rule block
 - Research input: `.research/pstack-claude/` (gitignored, not shipped)
 
@@ -94,12 +94,12 @@ All four v7.5.0 work items are implemented and every gate is green locally. Noth
 ## Next steps
 
 1. **Ready-to-Execute**
-   - **Target files**: `docs/handoff/latest.md`, `AGENTS.md`, `README.md`, `scripts/sync-facts.mjs` (drop the stale fixture literal), then the whole change set
-   - **Action**: run `node scripts/sync-facts.mjs` to re-sync documented numbers to 196 assertions / 27 pins / 90 eval cases, re-run the full gate chain, then commit the v7.5.0 change set with a `feat(v7.5.0):` message and push the branch
-   - **Verify command**: `node scripts/sync-facts.mjs --check && bash scripts/test-sync-facts.sh && bash scripts/test-state-manager.sh` — expect exit 0 and `0 drift` / `36 passed` / `196 passed`
-   - **Risk Tier**: 1 (local edits + branch push); PR merge is Tier 2 and needs explicit approval
-2. Run the adversarial self-break pass: handoff missing fields, non-git dir, repo with no commits, deleted paths with spaces and Vietnamese diacritics, and byte-identical `init-workflow.js` / `enable-intake.py` re-runs against the new snippet.
-3. Open the PR to `main`, report the wall-clock gate timing, and stop before merge with `gh pr merge <n> --squash --match-head-commit <sha>`.
+   - **Target files**: PR #7 (`feat/v7.5-seamless-continuity` → `main`); no source edits
+   - **Action**: squash-merge PR #7 into `main` with `gh pr merge 7 --squash --delete-branch --match-head-commit <sha>`, pinned to the reviewed head SHA
+   - **Verify command**: `gh pr checks 7 && gh pr view 7 --json mergeable,headRefOid` — expect all checks `pass` and `mergeable=MERGEABLE` before merging
+   - **Risk Tier**: 2 (writes to the shared `main` branch); requires explicit user approval, never force-push
+2. After merging, re-verify on `main`: `python3 scripts/lint-skills.py`, `node scripts/sync-facts.mjs --check`, and `node runtime-templates/state-manager.js pickup` from an initialized project — the splice anchor should now resolve to `CLEAN_MATCH`.
+3. Tag `v7.5.0` on the squash commit once `main` is green.
 
 ## Blockers
 
@@ -107,7 +107,7 @@ All four v7.5.0 work items are implemented and every gate is green locally. Noth
 
 ## Prior handoff
 
-`docs/handoff/2026-11-30-093000_handoff-v7.3.2-release.md` is the last timestamped file in the chain; the v7.4.0 handoff was written directly to `latest.md` without a timestamped copy.
+This same document is committed as `docs/handoff/2026-12-05-235858_handoff-v7.5-pickup-repair.md` (byte-identical copy). The previous timestamped file in the chain is `docs/handoff/2026-11-30-093000_handoff-v7.3.2-release.md`; the v7.4.0 handoff was written directly to `latest.md` without a timestamped copy.
 
 ## Suggested skills
 

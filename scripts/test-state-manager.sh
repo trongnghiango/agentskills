@@ -380,7 +380,8 @@ Each module is independent so half the tree can be restored without the other ha
 
 ## Verification
 \`\`\`bash
-bash verify.sh
+bash verify.sh   # verify: all four modules present
+bash verify.sh   # second gate must actually RUN, not be commented out
 \`\`\`
 
 ## Decisions
@@ -390,7 +391,11 @@ bash verify.sh
 - N/A
 
 ## Next steps
-1. Add tests for \`src/d/four.js\`
+1. **Ready-to-Execute**
+   - **Target files**: \`src/d/four.js\` (+ \`src/d/four.test.js\`)
+   - **Action**: add the failing test for four.js, then make it pass
+   - **Verify command**: \`bash verify.sh\` — expect exit 0
+   - **Risk Tier**: 1
 2. Tag the release
 
 ## Blockers
@@ -450,9 +455,54 @@ EOS
   check "CLEAN_MATCH reports the source tree as clean" "true" "$(pkfield source_clean)"
   check "pickup extracts Focus from the handoff" \
     "Ship the four-module feature without losing work between sessions." "$(pkfield focus)"
-  check "pickup extracts the Verification command" '["bash verify.sh"]' "$(pkfield verification)"
-  check "pickup extracts Next steps item #1" "yes" \
-    "$(pkfield next_step_1 | grep -q 'Add tests for' && echo yes || echo no)"
+  # BUG 2 regression: each fence line ends with a `# comment`. The extracted commands
+  # must have the comment stripped, otherwise joining them with `&&` lets the first `#`
+  # comment out every later command — the session "verifies" by running one gate and
+  # silently skipping the rest.
+  check "pickup extracts both Verification commands, comments stripped" \
+    '["bash verify.sh","bash verify.sh"]' "$(pkfield verification)"
+  check "no extracted Verification command still carries a '#'" "0" \
+    "$(pkfield verification | grep -o '#' | wc -l | tr -d ' ')"
+  # Prove command #2 really executes. Drive the REAL parser through `pickup --json`:
+  # write a trap handoff whose 2nd fenced command fails, join exactly as printPickup does,
+  # and require the failure to surface. A commented-out 2nd command would exit 0.
+  cp docs/handoff/latest.md "$TMP/handoff-backup.md"
+  cat > docs/handoff/latest.md <<EOS
+# Trap handoff
+
+## Repo state
+- **HEAD**: $(git rev-parse HEAD)
+- **Tree SHA**: $(git rev-parse 'HEAD^{tree}')
+
+## Verification
+\`\`\`bash
+true   # this one passes
+false  # this one must FAIL and be observed
+\`\`\`
+EOS
+  joined="$(node .agents/scripts/state-manager.js pickup --json \
+    | node -e 'let r="";process.stdin.on("data",d=>r+=d).on("end",()=>{const v=JSON.parse(r).verification;process.stdout.write(v.join(" && "))})')"
+  check "comment-stripped commands join without a stray '#'" "absent" \
+    "$(printf '%s' "$joined" | grep -q '#' && echo present || echo absent)"
+  check "joined command carries both fence lines" "2" \
+    "$(printf '%s' "$joined" | grep -o '&&' | wc -l | tr -d ' ' | awk '{print $1+1}')"
+  ( eval "$joined" ) >/dev/null 2>&1
+  check "2nd joined command actually runs (failing gate surfaces)" "1" "$?"
+  # Assert the trap is real: the OLD comment-preserving join silently passed.
+  ( eval 'true   # x  &&  false  # y' ) >/dev/null 2>&1
+  check "old commented-join silently passes (trap is real)" "0" "$?"
+  cp "$TMP/handoff-backup.md" docs/handoff/latest.md
+
+  # BUG 1 regression: the 4 Ready-to-Execute sub-bullets belong to step #1 and must survive.
+  N1="$(pkfield next_step_1)"
+  for field in "Target files" "Action" "Verify command" "Risk Tier"; do
+    check "next_step_1 keeps the '$field' sub-bullet" "yes" \
+      "$(printf '%s' "$N1" | grep -q "$field" && echo yes || echo no)"
+  done
+  check "next_step_1 keeps the actual target path" "yes" \
+    "$(printf '%s' "$N1" | grep -q 'src/d/four.js' && echo yes || echo no)"
+  check "next_step_1 stops before step #2" "absent" \
+    "$(printf '%s' "$N1" | grep -q 'Tag the release' && echo present || echo absent)"
   check "pickup lists both feature states" "2" "$(pkfield features.length)"
   check "pickup lists each feature slug + current_state" "auth=TEST_GATE,billing=EXECUTE_BE" \
     "$(pkfield features | node -e 'let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>{process.stdout.write(JSON.parse(r).map((f)=>f.slug+"="+f.current_state).join(","))});')"

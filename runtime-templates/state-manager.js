@@ -508,6 +508,33 @@ function firstLine(text) {
   return String(text || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l) || '';
 }
 
+// Remove a `#` comment that starts outside any quote, e.g.
+//   python3 scripts/lint-skills.py   # 15 skill | 0 error | 0 warn
+// -> python3 scripts/lint-skills.py
+// A `#` inside '...' or "..." is data, not a comment, so it is preserved.
+function stripTrailingComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    // A bare '#' only begins a comment at a token boundary (start, or after whitespace).
+    if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
+      return line.slice(0, i).trim();
+    }
+  }
+  return line;
+}
+
+function indentOf(line) {
+  const m = /^[ \t]*/.exec(String(line || ''));
+  return m ? m[0].length : 0;
+}
+
 function collapse(text, max = 400) {
   const one = String(text || '').replace(/\s+/g, ' ').trim();
   return one.length > max ? `${one.slice(0, max - 1)}…` : one;
@@ -554,7 +581,12 @@ function readHandoff(file) {
     for (const line of verification.split(/\r?\n/)) {
       if (/^\s*```/.test(line)) { inFence = !inFence; continue; }
       if (inFence) {
-        const cmd = line.trim();
+        // Strip a trailing `# ...` comment OUTSIDE quotes. A handoff annotates each gate
+        // with its expected result (`python3 scripts/lint-skills.py  # 15 skill | 0 error`),
+        // and joining commands with `&&` would let that `#` comment out every command after
+        // it — the session then "verifies" by running one command and silently skipping the
+        // rest. Quoted `#` (e.g. --approved-by-user "#42 ok") must survive.
+        const cmd = stripTrailingComment(line.trim());
         if (cmd && !cmd.startsWith('#')) cmds.push(cmd);
       }
     }
@@ -573,13 +605,20 @@ function readHandoff(file) {
     const stepLines = nextSteps.split(/\r?\n/);
     const start = stepLines.findIndex((l) => /^\s*(\d+)[.)]\s+/.test(l));
     if (start !== -1) {
+      const baseIndent = indentOf(stepLines[start]);
       const chunks = [stepLines[start].replace(/^\s*\d+[.)]\s+/, '')];
       for (let i = start + 1; i < stepLines.length; i++) {
         const line = stepLines[i];
-        if (line.trim() === '' || /^\s*\d+[.)]\s+/.test(line) || /^\s*[-*]\s+/.test(line)) break;
+        if (line.trim() === '') break;
+        // A step's sub-bullets are the indented lines that belong to it (Target files /
+        // Action / Verify command / Risk Tier). Breaking on ANY `- ` bullet discarded those
+        // and left `next #1` as the bare heading, so stop only on a sibling *number* at the
+        // same level or a dedent back to the step's own indentation.
+        if (/^\s*\d+[.)]\s+/.test(line) && indentOf(line) <= baseIndent) break;
+        if (indentOf(line) <= baseIndent) break;
         chunks.push(line.trim());
       }
-      out.next_step_1 = collapse(chunks.join(' '), 500);
+      out.next_step_1 = collapse(chunks.join(' '), 1200);
     }
   }
 

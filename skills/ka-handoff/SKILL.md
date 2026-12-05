@@ -34,6 +34,11 @@ Run the commands. Never reconstruct `Repo state` from memory or from the convers
 
 `Tree SHA` (`git rev-parse HEAD^{tree}`) fingerprints the entire source tree. The next session recomputes it and compares: equal = the tree is provably intact; different = `DIVERGED`, files were lost, added, or corrupted — stop and reconcile before touching anything.
 
+**Anchor choice — branch handoff vs PR-closing handoff.** A `--squash` merge creates a *new* commit on the base branch whose parent is the merge-base, so every SHA from the PR branch disappears from the remote. Anchor accordingly:
+
+- **Parking mid-branch** (work continues on this branch next session): anchor `HEAD` to the current branch `HEAD` — it will still exist.
+- **Closing a PR about to be squashed into a base branch**: anchor `HEAD` **and** `Tree SHA` to the merge-base, `git merge-base HEAD origin/<base>` (e.g. `ffbbb71`), not to a branch commit. A branch commit is orphaned by `gh pr merge --squash --delete-branch`, and a fresh clone of the base branch then reads `DIVERGED: handoff HEAD does not exist` — the anchor looks like data loss when nothing was lost.
+
 ## 3. Contract & Invariants (disaster rebuild)
 
 State the architecture invariants and core behaviours this tree must keep, as short checkable lines naming each behaviour and what breaks if it is violated. Acceptance test: a fresh session holding only `Decisions` + `Contract & Invariants` + `Verification` must be able to restore or rebuild a deleted or damaged part exactly, without guessing. Anything it cannot rebuild that way is missing from this section.
