@@ -47,6 +47,8 @@ jobs:
         run: node scripts/run-evals.mjs
       - name: documented facts match the repo
         run: node scripts/sync-facts.mjs --check
+      - name: fact-sync fixtures
+        run: bash scripts/test-sync-facts.sh
       - name: routing accuracy floor
         run: node scripts/run-evals.mjs --mode heuristic --min-pct 95
       - name: state-manager gate test

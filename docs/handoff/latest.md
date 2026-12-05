@@ -11,7 +11,7 @@ Ship v7.4.0: make every gate and every documented number provable. The suite kee
 - **HEAD commit**: the v7.4.0 work in this branch (see `git log -1`); not yet merged or tagged
 - **Tags pushed**: `v7.1.0`, `v7.2.0`, `v7.3.0`, `v7.3.1`, `v7.3.2` (no `v7.4.0` tag yet)
 - **PR workflow**: active — `gh` authenticated; merge this branch through a PR, do not force-push
-- **Working tree**: modified — this is the v7.4.0 change set, not a released state
+- **Working tree**: clean — the v7.4.0 change set is committed on this branch
 - **Docs fact state**: `node scripts/sync-facts.mjs --check` exits 0 (see Verification)
 
 ## State
@@ -59,7 +59,7 @@ The suite is at **15 host-agnostic skills** with two execution tiers, mechanical
 - **`git-guardian` was trimmed 252 → 101 lines**: the safety rules kept their force by moving detail into references; the pinned sentences still gate CI via rule pins (9 → 21 pins).
 - **Facts are computed, never hand-written**: `sync-facts.mjs` derives skills / eval cases / catalog tokens / runtime assertions / rule pins from the real scripts, rewrites the canonical sentences, and now rejects any *other* bare number sitting next to one of those keywords (one distinct error code per fact).
 - **Script syntax coverage is now 100%**: every `scripts/*.js` (incl. `init-workflow.js`), `*.mjs`, `*.py`, `*.sh`, and the hook is parsed by CI and by `pre-commit`.
-- **`enable-intake.py` is a true byte-preserving upsert**: re-running it cannot duplicate or reorder markers; `--snippet` prints the block for diffing.
+- **`enable-intake.py` is a true byte-preserving upsert**: re-running it cannot duplicate or reorder markers; `--snippet <path>` points the script at an alternate source snippet instead of `templates/AGENTS.md.snippet` (used to simulate upstream drift), and `--dry-run` reports what would change without writing.
 - **Deep references are wired, not shelved**: the deep references — `ka-review/references/blast-radius.md` (cited from `ka-plan` pre-flight and `ka-review` step 2), `ka-test/references/benchmark-checklist.md` (cited from the ka-test RED/measurement step), and `ka-workflow/references/multi-agent-orchestration.md` + `git-guardian/references/worktree-and-pr-safety.md` (cited from `ka-workflow` Step 3) — are now cited from the action steps, so an agent actually reaches them instead of only listing them.
 - **Review & debug got sharper**: `ka-review` added BLOCKER evidence, comment/AI-slop hygiene, and a mistake-elimination ladder; `ka-debug` added Attack-the-Premise; `ka-test` added a benchmark checklist and RED assertion quoting.
 - **Boundary split**: unit/integration tests → `ka-test`; driving the real app + evidence → `ka-verify`; PR lifecycle and conflict resolution → `ka-pr`; destructive git rules stay in `git-guardian`.

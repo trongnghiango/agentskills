@@ -72,9 +72,10 @@ agentskills/
 │   ├── check-rule-pins.py      # 21 rule pins: câu an toàn Tier 3–4 phải còn nguyên văn
 │   ├── run-evals.mjs           # Kiểm tra eval tĩnh, lexical heuristic & LLM routing
 │   ├── sync-facts.mjs          # Đồng bộ + canh lệch số liệu tài liệu (write mode / --check)
-│   ├── test-lint-skills.sh     # 23 negative fixtures: mỗi luật lint phải fail thật khi bị gieo lỗi
+│   ├── test-lint-skills.sh     # 29 negative fixtures: mỗi luật lint phải fail thật khi bị gieo lỗi
 │   ├── test-rule-pins.sh       # 24 fixtures: mỗi kiểu phá pin phải bị bắt
 │   ├── test-run-evals.mjs      # 23 checks: parser anti-trigger & sàn --min-pct
+│   ├── test-sync-facts.sh      # 17 fixtures: rewrite số liệu không phá text xung quanh
 │   └── test-state-manager.sh   # 123 bài test cho state-manager (lite + full)
 ├── standards/
 │   └── ENGINEERING_PRINCIPLES.md
@@ -105,7 +106,7 @@ Chi tiết xem tại [NEW_PROJECT_SETUP.md](file:///home/ka/Repos/github.com/tro
 
 ```bash
 python3 scripts/lint-skills.py                # Lint 15 skills + kiểm tra đường dẫn & rò rỉ
-bash scripts/test-lint-skills.sh              # 23 negative fixtures: mỗi luật lint phải fail thật
+bash scripts/test-lint-skills.sh              # 29 negative fixtures: mỗi luật lint phải fail thật
 python3 scripts/check-rule-pins.py            # 21 rule pins + kiểm tra câu an toàn Tier 3–4
 bash scripts/test-rule-pins.sh                # 24 fixtures: mỗi kiểu phá pin phải bị bắt
 node scripts/run-evals.mjs                    # 15 skills | 85 eval cases | ~1454 catalog tokens
@@ -113,4 +114,5 @@ node scripts/test-run-evals.mjs               # 23 checks: parser anti-trigger &
 node scripts/run-evals.mjs --mode heuristic   # 77/79 (97.5%) — sàn CI 95%
 bash scripts/test-state-manager.sh            # 123 runtime assertions cho state-manager
 node scripts/sync-facts.mjs --check           # fail khi số liệu trong tài liệu lệch repo
+bash scripts/test-sync-facts.sh               # 17 fixtures: rewrite không phá chữ khi số đổi độ dài
 ```

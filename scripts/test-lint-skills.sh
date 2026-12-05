@@ -212,5 +212,64 @@ printf 'Xem `references/my-note.md`.\n' > "$TMP/repo/skills/good/references/note
 printf '# ok\n' > "$TMP/repo/skills/good/references/my-note.md"
 expect_msg "(g) ASCII hyphenated ref with existing target passes" 0
 
+# --- (h) `./` and `../` refs resolve from the FILE's directory, not the skill root -----
+# `../../beta/references/target.md` inside skills/alpha/references/from.md is a valid
+# sibling-skill reference. Joining it to the owning root (skills/alpha) instead produced
+# skills/alpha/../../beta/..., which escapes skills/ and raised a false `dot-escape`.
+mk_two_skill_fixture() {
+  rm -rf "$TMP/repo"
+  mkdir -p "$TMP/repo/scripts" \
+           "$TMP/repo/skills/alpha/references" \
+           "$TMP/repo/skills/beta/references"
+  printf 'secretproj\n' > "$TMP/repo/scripts/private-leak-terms.txt"
+  for s in alpha beta; do
+    cat > "$TMP/repo/skills/$s/SKILL.md" <<EOF
+---
+name: $s
+description: "Use when testing $s. Do NOT use for production."
+metadata:
+  version: "1.0.0"
+---
+
+# $s
+EOF
+  done
+  printf '# target\n' > "$TMP/repo/skills/beta/references/target.md"
+}
+
+mk_two_skill_fixture
+printf 'Xem `../../beta/references/target.md`.\n' > "$TMP/repo/skills/alpha/references/from.md"
+expect_msg "(h) valid ../../ sibling-skill ref passes" 0
+
+mk_two_skill_fixture
+printf '# repo readme\n' > "$TMP/repo/README.md"
+printf 'Xem `../../../README.md`.\n' > "$TMP/repo/skills/alpha/references/from.md"
+expect_msg "(h) ../../../ that escapes skills/ still fails even when the target exists" 1 \
+  "đường dẫn nội bộ trỏ ra ngoài skills/: '../../../README.md'"
+
+mk_two_skill_fixture
+printf 'Xem `../../beta/references/missing.md`.\n' > "$TMP/repo/skills/alpha/references/from.md"
+expect_msg "(h) ../../ to a nonexistent file still fails" 1 \
+  "đường dẫn nội bộ không tồn tại trong skills/: '../../beta/references/missing.md'"
+
+mk_two_skill_fixture
+printf '# note\n' > "$TMP/repo/skills/alpha/references/note.md"
+printf 'Xem `./note.md`.\n' > "$TMP/repo/skills/alpha/references/from.md"
+expect_msg "(h) ./ ref relative to the file directory passes" 0
+
+mk_two_skill_fixture
+printf 'Xem `./missing.md`.\n' > "$TMP/repo/skills/alpha/references/from.md"
+expect_msg "(h) ./ to a nonexistent file fails" 1 \
+  "đường dẫn nội bộ không tồn tại trong skills/: './missing.md'"
+
+# A symlink still wins over the relaxed resolution: the path exists but leaves skills/.
+mk_two_skill_fixture
+mkdir -p "$TMP/repo/outside"
+printf 'secret\n' > "$TMP/repo/outside/secret.md"
+ln -s "$TMP/repo/outside/secret.md" "$TMP/repo/skills/alpha/references/link.md"
+printf 'Xem `./link.md`.\n' > "$TMP/repo/skills/alpha/references/from.md"
+expect_msg "(h) ./ symlink escaping skills/ fails" 1 \
+  "đường dẫn nội bộ trỏ ra ngoài skills/: './link.md'"
+
 echo "lint fixture tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

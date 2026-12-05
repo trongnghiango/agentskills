@@ -225,7 +225,10 @@ function applyRules(f) {
       failures++;
       continue;
     }
-    for (const m of matches) {
+    // Rewrite from the END backwards. A number can change width ("9" -> "15"), so every
+    // edit shifts the offsets of everything after it; splicing left-to-right with the
+    // pre-edit `m.index` corrupts the text (it ate a space and duplicated a letter).
+    for (const m of [...matches].reverse()) {
       const actual = Number(m[1]);
       if (actual === f[rule.fact]) continue;
       if (check) {
@@ -233,7 +236,10 @@ function applyRules(f) {
         fail(`ERROR[rule-${rule.fact}]: ${rule.file}:${line}: canonical sentence says ${actual}, facts say ${f[rule.fact]}`);
         failures++;
       } else {
-        const next = m[0].replace(String(actual), String(f[rule.fact]));
+        // Replace only the captured digit run, keeping the rest of the sentence byte-identical.
+        const next = m[0].slice(0, m[1].length ? m[0].indexOf(m[1]) : 0)
+          + String(f[rule.fact])
+          + m[0].slice((m[1].length ? m[0].indexOf(m[1]) : 0) + m[1].length);
         const updated = text.slice(0, m.index) + next + text.slice(m.index + m[0].length);
         writeFileSync(path, updated, 'utf8');
         text = updated;

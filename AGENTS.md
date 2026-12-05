@@ -33,6 +33,7 @@ Run all checks after modifying any skill, template, or runtime script:
 | Init Target Repo | `node scripts/init-workflow.js <repo> --profile lite` | Bootstraps optional Tier-2 `.agents/` runtime + `AGENTS.md` intake block in 1 command. |
 | Lint Negative Fixtures | `bash scripts/test-lint-skills.sh` | Proves each lint rule actually fails on a planted violation (no silent-pass checks). |
 | Eval Parser Self-Test | `node scripts/test-run-evals.mjs` | Proves the heuristic anti-trigger parser and `--min-pct` floor fail loudly. |
+| Fact Sync Fixtures | `bash scripts/test-sync-facts.sh` | Proves the doc-rewrite loop keeps surrounding text byte-identical when a number changes width and repeats on one line, plus row/missing-fact/bad-root failures. |
 | Script Syntax | `for f in runtime-templates/*.js scripts/*.js scripts/*.mjs; do node --check "$f"; done; for f in scripts/*.py; do python3 -m py_compile "$f"; done; for f in scripts/*.sh .githooks/pre-commit; do bash -n "$f"; done` | Every script in the repo parses — JS, Python and shell alike; also enforced by `.githooks/pre-commit`. |
 
 ---

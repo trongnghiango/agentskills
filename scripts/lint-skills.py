@@ -63,7 +63,17 @@ def realpath_inside(path: str, root_real: str) -> bool:
 
 
 def ref_candidates(md_path: str, ref: str, owning_root: str) -> list[str]:
-    """Resolutions to try, in order: owning skill root, then the file's own directory."""
+    """Resolutions to try, in order: owning skill root, then the file's own directory.
+
+    Both spellings are legitimate and mean different things:
+      * `../<skill>/x.md` from a skill's own tree is written relative to the SKILL ROOT
+        (`skills/ka-workflow/references/gates.md` -> `../ka-plan/templates/ADR.md`).
+      * `../../<skill>/x.md` is written relative to the FILE (`skills/alpha/references/from.md`
+        -> `../../beta/references/target.md`).
+    So neither resolution may be treated as the only truth; a ref is valid when ANY
+    candidate exists inside skills/. The caller judges escape-vs-missing only when no
+    candidate is valid, otherwise the unused candidate would raise a false positive.
+    """
     return [
         os.path.normpath(os.path.join(owning_root, ref)),
         os.path.normpath(os.path.join(os.path.dirname(md_path), ref)),
@@ -113,17 +123,22 @@ def scan_md_file(md_path: str, root: str, skills_root: str) -> None:
         if any(c in ref for c in "<>*{}"):
             continue
         candidates = ref_candidates(md_path, ref, owning_root)
-        escaped = [c for c in candidates if not is_inside(c, skills_root)]
-        symlinked_out = [c for c in candidates if os.path.exists(c) and not realpath_inside(c, skills_root_real)]
-        if escaped or symlinked_out:
-            report(rel, "dot-escape", ref, f"{rel}: đường dẫn nội bộ trỏ ra ngoài skills/: '{ref}'")
-        elif not any(os.path.exists(c) for c in candidates):
+        # A ref is accepted as soon as ONE candidate resolves to a real file inside skills/.
+        # Only when none does is the failure classified. Judging each candidate in isolation
+        # raised a false `dot-escape` on valid sibling refs, because the candidate built from
+        # the "wrong" base escapes skills/ even though the other one is perfectly fine.
+        good = [c for c in candidates if os.path.exists(c) and realpath_inside(c, skills_root_real)]
+        if good:
+            continue
+        if not any(os.path.exists(c) for c in candidates):
             report(
                 rel,
                 "dot-missing",
                 ref,
                 f"{rel}: đường dẫn nội bộ không tồn tại trong skills/: '{ref}'",
             )
+        else:
+            report(rel, "dot-escape", ref, f"{rel}: đường dẫn nội bộ trỏ ra ngoài skills/: '{ref}'")
 
     # Relative Markdown links must resolve inside skills/ too, or a global
     # symlink of skills/ breaks them.
