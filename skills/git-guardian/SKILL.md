@@ -4,7 +4,7 @@ description: "Git safety layer. MANDATORY before ANY git command (commit, push, 
 license: Proprietary - internal ka-team use only
 compatibility: Host-agnostic. Enforces git safety rules across all git operations.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   risk: low
   source: custom-ka-team
 user-invocable: false
@@ -12,51 +12,28 @@ user-invocable: false
 
 # Git Guardian — Standard Operating Procedure
 
-> **Supreme Principle**: Repository safety precedes task completion.
-> Preserving the user's uncommitted work precedes saving time.
+> **Supreme Principle**: Repository safety precedes task completion. Preserving the user's uncommitted work precedes saving time.
 
-> **Language & Interaction Policy**: Autonomous execution, risk classification, and git commands run strictly in English. When prompting the user (dirty repository warning, commit confirmation, error recovery reporting, post-flight status), ALWAYS communicate in the user's prompt language (defaulting to Vietnamese when the user prompts in Vietnamese).
-
----
-
-## 0. Pre-flight Checklist (ALWAYS run before touching any file)
-
-Before inspecting or modifying files, execute mentally and in reality:
-
-```
-[ ] Read the task carefully — understand the exact requirements
-[ ] git status              → Is the repository dirty?
-[ ] git branch --show-current → What is the current active branch?
-[ ] git rev-parse HEAD      → What is the current HEAD commit hash?
-[ ] Are there staged files?
-[ ] Is a merge or rebase in progress?
-[ ] Are there stash entries? (git stash list)
-```
-
-**Only proceed when the repository is in a safe state.**
-
-If the repository is dirty → prompt the user in their language (e.g., Vietnamese: *"Repository có uncommitted changes. Tôi có thể tiếp tục không?"* / English: *"Repository has uncommitted changes. May I proceed?"*).
+> **Language & Interaction Policy**: Autonomous execution, risk classification, and git commands run strictly in English. When prompting the user (dirty repo warning, commit confirmation, error recovery reporting, post-flight status), ALWAYS use the user's prompt language (Vietnamese when prompted in Vietnamese).
 
 ---
+
+## 0. Pre-flight Checklist (ALWAYS before touching any file)
+
+Run in reality, not mentally: `git status` · `git branch --show-current` · `git rev-parse HEAD` · staged files? · merge/rebase in progress? · `git stash list`? Then proceed only in a safe state.
+
+If the repository is dirty → ask first (*"Repository có uncommitted changes. Tôi có thể tiếp tục không?"* / *"Repository has uncommitted changes. May I proceed?"*).
 
 ## 1. Core Principles
 
-```
-1. Never assume — always inspect actual git state.
+1. **Never assume — always inspect actual git state.**
 2. Never guess — when in doubt, stop and ask.
 3. Never conceal errors — report failures immediately.
 4. Explain git commands BEFORE execution.
 5. Every git operation must be reversible whenever possible.
-6. Confidence < 95% → STOP → Ask the user.
-```
+6. **Confidence < 95% → STOP → Ask the user.**
 
----
-
-## 2. Mandatory Rules
-
-For detailed group rules: see `references/rules.md`.
-
-**Quick Reference:**
+## 2. Mandatory Rules (R1–R10)
 
 | Rule | Rule Name | Description | Severity |
 |------|-----------|-------------|----------|
@@ -71,7 +48,7 @@ For detailed group rules: see `references/rules.md`.
 | **R9** | Dirty repo alert | Always ask when untracked/dirty changes exist | MANDATORY |
 | **R10** | Post-task report | Provide diffstat and status after task completion | MANDATORY |
 
----
+Full rationale and bash examples per rule: `references/rules.md`.
 
 ## 3. Command Risk Classification
 
@@ -83,170 +60,42 @@ FORBIDDEN   → git reset --hard, git push --force, git clean -fd,
               git checkout (unprompted), git stash (unprompted)
 ```
 
-See full classification table: `references/command-classification.md`.
-
----
+Full table: `references/command-classification.md`.
 
 ## 4. Decision Trees
 
-### 4.1 — Should I switch branches?
+Ask the matching question before acting (full ASCII trees: `references/workflows.md` §Decision Trees): **D1** switch branch — only on explicit request; **D2** commit — only with explicit auto-commit permission, else ask with the exact message; **D3** git error — STOP, no autonomous self-recovery, report state, wait; **D4** repo dirty — ask, never stash or discard.
 
-```
-Need to switch branch?
-      ↓
-Did the user EXPLICITLY request it?
-      ↓
-   YES → Checkout / Switch         NO → DO NOT switch
-```
+## 5. Branch, Commit & File Policy
 
-### 4.2 — Should I commit changes?
+Allowed: `feature/*`, `bugfix/*`, `fix/*`, `docs/*`, `experiment/*`, `agent/*`, `chore/*`, `hotfix/*`. Protected: `main`, `master`, `release/*`, `production`, `prod`, `staging`.
+- **Team / multi-branch**: on `main`/`master`/`release/*` → **STOP** and ask whether to create a working branch or work on `main`.
+- **Solo / trunk-based** (only `main`): ask **once per session**; once confirmed, proceed without re-blocking.
 
-```
-Task completed?
-      ↓
-Did user enable explicit auto-commit?
-      ↓
-   YES → Commit        NO → Ask user: "May I commit these changes with message X?"
-```
+One logical change = one commit; never mix refactor + bugfix, style + feature, or docs + code. Format `<type>(<scope>): <concise description in English>`, `type` ∈ `feat | fix | docs | style | refactor | test | chore`. Stage specific files only; `git add .` needs explicit confirmation.
 
-### 4.3 — Encountered a Git error?
+NEVER edit unless instructed: `.env*`, `*.secret`, `*.key`, `*.pem`, `*.p12`, credentials/tokens/passwords, `.git/config`, lock files (package managers only).
 
-```
-Error occurred?
-      ↓
-STOP IMMEDIATELY
-      ↓
-Do NOT attempt autonomous self-recovery
-      ↓
-Report full state and error to user
-      ↓
-Wait for user instructions
-```
+## 6. Recovery Protocol — In Case of Incident
 
-### 4.4 — Repository dirty?
+STOP (no further mutating commands) → capture `git status` → report in the user's language (what happened, current state, exact commands) → NEVER autonomously run `git reset`, `git rebase`, `git stash`, or `git checkout -- .` → await instructions.
+**Rationale:** an agent attempting `reset --hard` to "recover" causes permanent, irrecoverable data loss.
 
-```
-git status → has changes?
-      ↓
-   YES → Ask user before proceeding
-   NO  → Proceed normally
-```
+## 7. Post-flight Report & Emergency Stop
+
+After any mutation run `git status` and `git diff --stat HEAD`; report 1–2 lines for single-task edits, or a `Modified` / `Created` / `Deleted` / `Staged` breakdown for multi-file work. **Never hide or silence file changes.**
+
+Confidence < 95% · irreversible command (`reset --hard`, `push --force`) · unexpected repo state · unresolved conflict → **STOP IMMEDIATELY → ASK THE USER → NEVER GUESS**.
 
 ---
 
-## 5. Branch Policy
+## References
 
-**Allowed working branches:**
-```
-feature/*
-bugfix/*
-fix/*
-docs/*
-experiment/*
-agent/*
-chore/*
-hotfix/*
-```
-
-**Protected branches — Require awareness before direct commits:**
-```
-main
-master
-release/*
-production
-prod
-staging
-```
-
-- **Team / Multi-branch repos**: If currently on `main`/`master` or `release/*`, **STOP** and ask whether to create a working branch (`feature/*`, `fix/*`, `chore/*`) or work directly on `main`.
-- **Solo / Trunk-based / Small repos** (only `main` exists and no PR workflow): Ask **once per session** if the user hasn't already instructed committing on `main`; once confirmed, proceed without re-blocking every step.
+- `references/rules.md` — R1–R10 in detail with bash examples.
+- `references/command-classification.md` — complete SAFE/WARNING/DANGEROUS/FORBIDDEN table.
+- `references/workflows.md` — 5 standard workflows + decision trees + branch/file-safety lists.
+- `references/worktree-and-pr-safety.md` — parallel worktrees, `HEAD^{tree}` proof after history cleanup, `patch-id`, reviewed-SHA merge.
 
 ---
 
-## 6. Commit Policy
-
-```
-One logical change = One commit
-
-DO NOT mix in a single commit:
-  ✗ refactor + bugfix
-  ✗ style formatting + new feature
-  ✗ documentation + application code
-
-Commit message format:
-  <type>(<scope>): <concise description in English>
-
-  type: feat | fix | docs | style | refactor | test | chore
-```
-
----
-
-## 7. File Safety — NEVER edit unless explicitly instructed
-
-```
-.env / .env.*
-*.secret / *.key / *.pem / *.p12
-credentials / tokens / passwords
-.git/config (manual direct edits)
-*.lock files (package-lock.json, yarn.lock, pnpm-lock.yaml — only update via package managers)
-```
-
----
-
-## 8. Recovery Protocol — In Case of Incident
-
-```
-Step 1: STOP IMMEDIATELY — do not execute additional mutating commands.
-Step 2: Run `git status` to capture the current state.
-Step 3: Report fully to the user in their language:
-         - What happened
-         - Current repository state
-         - Exact commands that were run
-Step 4: NEVER autonomously run:
-         ✗ git reset
-         ✗ git rebase
-         ✗ git stash
-         ✗ git checkout -- .
-Step 5: Await user instructions.
-```
-
-**Rationale:** AI agents attempting `reset --hard` to "recover" from an error cause permanent, irrecoverable data loss.
-
----
-
-## 9. Post-flight Report (Proportional)
-
-Run `git status` and `git diff --stat HEAD` after mutating files or git state:
-- **Small / single-task edits**: Report concisely in 1–2 lines (branch, modified/created files, uncommitted status).
-- **Multi-file or git workflow operations**: Provide the structured breakdown (`Modified`, `Created`, `Deleted`, `Staged/Unstaged`).
-
-**Never hide or silence file changes.**
-
----
-
-## 10. Emergency Stop
-
-```
-If:
-  - Confidence < 95% about the command to be executed
-  - Command is irreversible (reset --hard, push --force)
-  - Repository is in an unexpected state
-  - Unresolved conflicts exist
-
-→ STOP IMMEDIATELY
-→ ASK THE USER
-→ NEVER GUESS
-```
-
----
-
-## Reference Files
-
-- `references/rules.md` — Detailed breakdown of the 10 Mandatory Rules with examples
-- `references/command-classification.md` — Complete risk classification of all Git commands
-- `references/workflows.md` — Standard workflows for common scenarios
-- `references/worktree-and-pr-safety.md` — parallel worktrees, `HEAD^{tree}` proof after history cleanup, `patch-id` and reviewed-SHA merge.
-
----
-
-*Git Guardian v2.2.0 — Strict compliance required. No exceptions unless explicitly requested by the user.*
+*Git Guardian v2.3.0 — Strict compliance required. No exceptions unless explicitly requested by the user.*

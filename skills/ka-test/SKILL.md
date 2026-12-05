@@ -26,10 +26,13 @@ Role: **QA Architect & TDD Coach**. Prove every production behavior and bug fix 
 ## 2. Mandatory TDD Loop
 
 Read `references/tdd-loop.md` before writing tests:
-1. **RED**: Write the smallest test expressing the desired behavior or reproducing the bug. Run it and confirm it **fails for the expected reason**.
+1. **RED**: Write the smallest test expressing the desired behavior or reproducing the bug. Run it and confirm it **fails for the expected reason** — quote the real failing assertion line from the output (`expected X, received Y` at `file:line`), not "it's red", and say why that failure equals the intent. A test that fails on a typo, import error, or wrong setup is not RED.
 2. **GREEN**: Write minimal production code to make the test pass.
 3. **REFACTOR**: Clean up duplication while keeping tests green.
 - *Untested legacy code*: Write characterization tests capturing current behavior first, then refactor safely.
+
+### Any number claim → `references/benchmark-checklist.md`
+When the task measures, benchmarks, or states a number about speed, latency, throughput, memory, or eval score, work the 7 questions before the number enters a summary: what limits it, fair comparison, algorithmic impossibility, faster-by-doing-less, interleaved repeat, end-to-end share, and did the work actually run. Report command + environment + median and spread; anything unmeasured is labeled `inferred`.
 
 ---
 
@@ -45,6 +48,8 @@ Read `references/test-design-catalog.md`:
 
 ## 4. Exit Checklist
 - [ ] Witnessed RED failure for the right reason before GREEN pass (or explicit user-approved `--skip-red` for pure config/docs/styling).
+- [ ] The quoted failing assertion matches the intended behavior, not just a red exit code.
+- [ ] Every speed/latency/throughput/eval figure passed `references/benchmark-checklist.md`, or is labeled `inferred`.
 - [ ] Happy path, error path, and key boundary/authorization cases covered.
 - [ ] Zero flaky retries, `.skip` without reason, or mock-only assertions.
 

@@ -15,6 +15,8 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - run: python3 scripts/lint-skills.py
+      - name: lint negative fixtures
+        run: bash scripts/test-lint-skills.sh
       - name: safety rule pins
         run: |
           python3 scripts/check-rule-pins.py
@@ -24,12 +26,29 @@ jobs:
           node-version: "22"
       - name: script syntax
         run: |
-          for f in runtime-templates/*.js scripts/*.mjs; do node --check "$f"; done
-          python3 -m py_compile scripts/*.py
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export PYTHONPYCACHEPREFIX="${RUNNER_TEMP:-/tmp}/ka-pycache"
+          for f in runtime-templates/*.js scripts/*.js scripts/*.mjs; do
+            [ -e "$f" ] || continue
+            node --check "$f"
+          done
+          for f in scripts/*.py; do
+            [ -e "$f" ] || continue
+            python3 -m py_compile "$f"
+          done
+          for f in scripts/*.sh .githooks/pre-commit; do
+            [ -e "$f" ] || continue
+            bash -n "$f"
+          done
+      - name: evals self-test
+        run: node scripts/test-run-evals.mjs
       - name: skill routing evals (static)
         run: node scripts/run-evals.mjs
       - name: documented facts match the repo
         run: node scripts/sync-facts.mjs --check
+      - name: fact-sync fixtures
+        run: bash scripts/test-sync-facts.sh
       - name: routing accuracy floor
         run: node scripts/run-evals.mjs --mode heuristic --min-pct 95
       - name: state-manager gate test

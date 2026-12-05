@@ -58,6 +58,8 @@ node .agents/scripts/state-manager.js update --feature <slug> --proposal <KEY> [
 
 ### Step 3 — Route to Worker & Verify
 Dispatch to `ka-be`, `ka-fe`, `ka-db-schema`, `ka-contract`, `ka-test`, or `ka-ops`.
+- **Split or attack before spawning?** When the task splits into independent slices, or needs competing designs / adversarial review, declare the shape from `references/multi-agent-orchestration.md` (Fan-out / Race / Arena / Adversarial) and judge rubric-blind, keeping only findings proven by a run. If the host cannot spawn subagents, run the slices sequentially and say so — never fake parallel results.
+- **Isolate every writer**: one worktree per worker per `../git-guardian/references/worktree-and-pr-safety.md`, never two writers in one checkout; workers that must not push stay read-only, and the parent reads the final diff and owns the summary.
 - Every code/schema change goes through RED → GREEN test verification (`ka-test` / native runner, or `state-manager.js test` in Tier 2) before review/completion.
 - Mark `consumed_at` in `decisions.json` if a file handoff was used.
 

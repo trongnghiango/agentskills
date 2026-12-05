@@ -8,7 +8,7 @@ Bộ 15 skill `ka-*` tự chứa 100% bên trong thư mục `skills/` và hoạt
 
 Nếu máy bạn đã symlink `skills/*` vào `~/.agents/skills/`:
 - **Không cần tạo bất kỳ file nào trong dự án mới.**
-- Mở bất kỳ repo nào (Node/TS, Python, Go, Java, Rust, Vue/React/Next, Mobile, CLI/script...) là toàn bộ 13 skill tự động nhận diện công cụ sẵn có của repo đó để chạy.
+- Mở bất kỳ repo nào (Node/TS, Python, Go, Java, Rust, Vue/React/Next, Mobile, CLI/script...) là toàn bộ 15 skill tự động nhận diện công cụ sẵn có của repo đó để chạy.
 - Nếu muốn gắn thêm quy tắc luôn kiểm tra yêu cầu (`ka-intake`) vào `AGENTS.md` của dự án:
   ```bash
   python3 ~/Repos/github.com/trongnghiango/agentskills/scripts/enable-intake.py /duong/dan/du-an

@@ -7,22 +7,43 @@
  *   heuristic (offline): chấm điểm khớp từ khoá + anti-trigger giữa prompt và description để đo độ chồng chéo catalog.
  *   llm: gọi endpoint OpenAI-compatible để đo routing thật trên model.
  *   --min-pct <n>: heuristic mode fails when accuracy drops below n% (CI floor).
+ *   --root <dir>: đọc skills/ từ <dir> thay vì repo root (dùng cho self-test fixture; mặc định là repo root).
+ *        Root không có thư mục skills/ sẽ exit 1 kèm lỗi rõ ràng, không lặng lẽ báo 0 skill.
  *        EVAL_BASE_URL=https://.../v1 EVAL_MODEL=... EVAL_API_KEY=... node scripts/run-evals.mjs --mode llm
+ *
+ * File này vừa là CLI vừa là module: các helper thuần được export và main() chỉ chạy khi
+ * file được gọi trực tiếp (xem isMain). `scripts/test-run-evals.mjs` import trực tiếp để test.
  */
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { readFileSync, readdirSync, existsSync, realpathSync } from 'node:fs'
+import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const SKILLS = join(ROOT, 'skills')
-const args = process.argv.slice(2)
-const mode = args.includes('--mode') ? args[args.indexOf('--mode') + 1] : 'static'
-const limit = args.includes('--limit') ? Number(args[args.indexOf('--limit') + 1]) : 0
-const verbose = args.includes('--verbose')
-const minPct = args.includes('--min-pct') ? Number(args[args.indexOf('--min-pct') + 1]) : 0
+const HERE = dirname(fileURLToPath(import.meta.url))
+const DEFAULT_ROOT = join(HERE, '..')
 const MIN_CASES = 3
 
-function frontmatter(text) {
+// BOUNDARY giữa positive trigger và anti-trigger — dùng CHUNG cho cả split và tokenize
+// để hai chỗ không thể lệch nhau. Phải khớp family anti-trigger mà `scripts/lint-skills.py`
+// chấp nhận: ANTI = ("Do NOT use", "Không dùng", "NOT use for") — so khớp có phân biệt
+// hoa/thường hay không ở linter là do tuple đó, còn ở đây cờ `/i` phủ luôn "Do NOT use",
+// "NOT use for", "Không dùng", "KHÔNG DÙNG"... Nếu sửa regex này, sửa cả ANTI bên linter.
+export const ANTI_TRIGGER = /\b(?:do not use|not use for)\b|không dùng/i
+
+// Cùng một boundary, dạng "nuốt trọn mệnh đề" cho tokenizer. Phải bọc `(?:...)` quanh
+// toàn bộ alternation, nếu không `[^.]*` chỉ dính vào nhánh cuối (`không dùng`) và nhánh
+// tiếng Anh sẽ để sót negative clause.
+const ANTI_TRIGGER_CLAUSE = new RegExp(`(?:${ANTI_TRIGGER.source})[^.]*\\.?`, 'gi')
+
+/** Tách description thành phần positive và phần anti-trigger. */
+export function splitAntiTrigger(desc) {
+  const text = String(desc ?? '')
+  const hit = ANTI_TRIGGER.exec(text)
+  if (!hit) return { posPart: text, negPart: '' }
+  ANTI_TRIGGER.lastIndex = 0
+  return { posPart: text.slice(0, hit.index), negPart: text.slice(hit.index + hit[0].length) }
+}
+
+export function frontmatter(text) {
   const fm = text.split('---')[1] || ''
   const name = (fm.match(/^name:\s*(.+)$/m) || [])[1]?.trim()
   // Single-line quoted scalar is the norm; also accept YAML block scalars (> |)
@@ -48,7 +69,7 @@ function frontmatter(text) {
   return { name, desc }
 }
 
-function parseCases(text) {
+export function parseCases(text) {
   const cases = []
   const fenced = [...text.matchAll(/```json\s*([\s\S]*?)```/g)]
   for (const block of fenced) {
@@ -75,7 +96,7 @@ function parseCases(text) {
   return cases
 }
 
-function normalize(c) {
+export function normalize(c) {
   const hasKey = 'should_trigger' in c || 'shouldTrigger' in c
   const raw = c.should_trigger ?? c.shouldTrigger
   const isScenario = String(c.prompt ?? '').trim().startsWith('(')
@@ -89,21 +110,25 @@ function normalize(c) {
   }
 }
 
-function loadSkills() {
+export function loadSkills(root = DEFAULT_ROOT) {
+  const skillsDir = join(root, 'skills')
+  if (!existsSync(skillsDir)) {
+    throw new Error(`không tìm thấy thư mục skills/ trong root: ${resolve(root)}`)
+  }
   const skills = []
-  for (const dir of readdirSync(SKILLS, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const dir of readdirSync(skillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!dir.isDirectory()) continue
-    const file = join(SKILLS, dir.name, 'SKILL.md')
+    const file = join(skillsDir, dir.name, 'SKILL.md')
     if (!existsSync(file)) continue
     const { name, desc } = frontmatter(readFileSync(file, 'utf8'))
-    const evalFile = join(SKILLS, dir.name, 'references', 'eval-cases.md')
+    const evalFile = join(skillsDir, dir.name, 'references', 'eval-cases.md')
     const cases = existsSync(evalFile) ? parseCases(readFileSync(evalFile, 'utf8')) : []
     skills.push({ dir: dir.name, name: name || dir.name, desc, cases })
   }
   return skills
 }
 
-function staticMode(skills) {
+export function staticMode(skills) {
   const errors = [], warns = []
   const seenPositive = new Map()
   for (const skill of skills) {
@@ -133,21 +158,21 @@ function staticMode(skills) {
   return errors.length ? 1 : 0
 }
 
-function tokenize(str) {
-  return str
+export function tokenize(str) {
+  return String(str ?? '')
     .toLowerCase()
-    .replace(/do not use[^.]*\.?/gi, ' ')
-    .replace(/không dùng[^.]*\.?/gi, ' ')
+    // Cùng một boundary với splitAntiTrigger → không còn drift giữa hai chỗ.
+    .replace(ANTI_TRIGGER_CLAUSE, ' ')
     .replace(/[^a-z0-9àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ-]+/gi, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 2)
 }
 
-function heuristicMode(skills) {
-  const stop = new Set(['khi', 'cần', 'cho', 'các', 'một', 'với', 'hoặc', 'hay', 'trong', 'của', 'trước', 'sau', 'the', 'and', 'for', 'with', 'when', 'use', 'from'])
-  const profiles = skills.map((s) => {
-    const posPart = s.desc.split(/do not use/i)[0] || s.desc
-    const negPart = s.desc.split(/do not use/i)[1] || ''
+export const STOP_WORDS = new Set(['khi', 'cần', 'cho', 'các', 'một', 'với', 'hoặc', 'hay', 'trong', 'của', 'trước', 'sau', 'the', 'and', 'for', 'with', 'when', 'use', 'from'])
+
+export function buildProfiles(skills, stop = STOP_WORDS) {
+  return skills.map((s) => {
+    const { posPart, negPart } = splitAntiTrigger(s.desc)
     const aliasOnly = /^alias \(deprecated/i.test(s.desc)
     return {
       name: s.name,
@@ -156,6 +181,21 @@ function heuristicMode(skills) {
       neg: new Set(tokenize(negPart).filter((t) => !stop.has(t) && !t.startsWith('ka-'))),
     }
   })
+}
+
+/** Điểm lexical của một prompt trên một profile; dùng chung bởi CLI và self-test. */
+export function scoreProfile(profile, promptTokens) {
+  let score = 0
+  for (const t of promptTokens) {
+    if (profile.pos.has(t)) score += 2
+    if (profile.neg.has(t)) score -= 1.5
+  }
+  return score
+}
+
+export function heuristicMode(skills, { minPct = 0, verbose = false } = {}) {
+  const stop = STOP_WORDS
+  const profiles = buildProfiles(skills, stop)
 
   let ok = 0, total = 0
   for (const s of skills) {
@@ -171,11 +211,7 @@ function heuristicMode(skills) {
         const pTokens = tokenize(c.prompt).filter((t) => !stop.has(t))
         for (const prof of profiles) {
           if (prof.aliasOnly) continue
-          let score = 0
-          for (const t of pTokens) {
-            if (prof.pos.has(t)) score += 2
-            if (prof.neg.has(t)) score -= 1.5
-          }
+          const score = scoreProfile(prof, pTokens)
           if (score > bestScore) { bestScore = score; best = prof.name }
         }
         if (bestScore < 2) best = 'NONE'
@@ -197,7 +233,7 @@ function heuristicMode(skills) {
   return 0
 }
 
-async function llmMode(skills) {
+export async function llmMode(skills, { limit = 0, verbose = false } = {}) {
   const base = process.env.EVAL_BASE_URL
   const model = process.env.EVAL_MODEL
   const key = process.env.EVAL_API_KEY
@@ -247,7 +283,50 @@ async function llmMode(skills) {
   return acc >= 0.8 ? 0 : 1
 }
 
-const skills = loadSkills()
-if (mode === 'llm') process.exit(await llmMode(skills))
-if (mode === 'heuristic') process.exit(heuristicMode(skills))
-process.exit(staticMode(skills))
+function parseArgs(argv) {
+  const get = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined)
+  // Preserve the original fallback: an unknown/missing --mode value runs static mode.
+  const mode = get('--mode') ?? 'static'
+  const rawRoot = get('--root')
+  if (rawRoot === undefined && argv.includes('--root')) {
+    console.error('ERROR: --root cần một đường dẫn thư mục')
+    process.exit(2)
+  }
+  return {
+    mode,
+    limit: argv.includes('--limit') ? Number(get('--limit')) : 0,
+    verbose: argv.includes('--verbose'),
+    minPct: argv.includes('--min-pct') ? Number(get('--min-pct')) : 0,
+    root: rawRoot ? resolve(process.cwd(), rawRoot) : DEFAULT_ROOT,
+  }
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const opts = parseArgs(argv)
+  let skills
+  try {
+    skills = loadSkills(opts.root)
+  } catch (err) {
+    console.error(`ERROR: ${err.message}`)
+    return 1
+  }
+  if (skills.length === 0) {
+    console.error(`ERROR: không có SKILL.md nào trong ${resolve(opts.root, 'skills')}`)
+    return 1
+  }
+  if (opts.mode === 'llm') return llmMode(skills, opts)
+  if (opts.mode === 'heuristic') return heuristicMode(skills, opts)
+  return staticMode(skills)
+}
+
+const invokedDirectly = (() => {
+  const entry = process.argv[1]
+  if (!entry) return false
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+})()
+
+if (invokedDirectly) process.exit(await main())

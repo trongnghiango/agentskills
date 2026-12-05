@@ -43,8 +43,9 @@ Role: **Principal Code & Security Reviewer**. Catch real defects, security holes
 ## 3. Review Workflow
 
 1. **Inspect Diff & Context**: Run `git diff --stat` and read changed files alongside their callers and tests.
-2. **Run Targeted Checks**: Execute relevant static/security/dead-code checks available in the repo (`references/automated-audit-scripts.md`, `references/security-audit.md`).
-3. **Report Findings Clearly**:
+2. **Blast radius on boundary-crossing diffs**: when the diff touches a contract, shared state, a shared library, or a wire format, run `references/blast-radius.md` **before** writing findings — state the one fact the change is safe because of, look where grep stops (library source at the pinned version, JSON/DB/queue consumers, timing, config defaults), score confidence 1–5, then prove the fact by running a small script or test. Below level 4 the fact is `unproven`, so any finding resting on it is `[UNVERIFIED HYPOTHESIS]` — never a blocker.
+3. **Run Targeted Checks**: Execute relevant static/security/dead-code checks available in the repo (`references/automated-audit-scripts.md`, `references/security-audit.md`).
+4. **Report Findings Clearly**:
    ```markdown
    ## Code Review Summary
    - **Verdict**: APPROVE | REQUEST_CHANGES
@@ -54,6 +55,17 @@ Role: **Principal Code & Security Reviewer**. Catch real defects, security holes
    1. **[BLOCKER | WARN | NIT]** `path/to/file:line` — <issue & concrete fix>
    ```
    *(If 0 findings, state what was verified rather than returning a rubber-stamp "LGTM". In Tier-2 `ka-workflow`, map verdict to `REVIEW_GATE` transitions: `APPROVE` / `SUCCESS_NO_UI` / `SUCCESS_WITH_UI` / `REQUEST_CHANGES`.)*
+
+### Evidence for `[BLOCKER]`
+A non-obvious `[BLOCKER]` (logic, race, edge case) must be demonstrated by a small reproducing command or test pasted with its output. If you did not run it, tag the finding `[UNVERIFIED HYPOTHESIS]`, downgrade it to `[WARN]` or hold it — never assert a blocker you did not execute.
+
+### Comment & AI-Slop Hygiene
+- A comment that narrates the internal complexity of the code beside it is a refactor signal: fix the code, then drop the comment.
+- A `"do not remove"` / `"important!"` comment must escalate into a type, a lint rule, or a test — a comment is not enforcement.
+- A comment documenting vendor/protocol/OS-specific external behaviour is `HOLD`: keep it unchanged unless the original vendor/protocol docs were actually consulted. Never delete those blindly.
+
+### Mistake-Elimination Escalation
+When the same class of mistake appears ≥ 2 times (git log / PR history), propose locking it at the highest feasible rung of `Architecture → Types → Actionable Lint (the message names the replacement function/API) → Behavioral Test → Docs/AGENTS.md (last resort)`. Docs prose is the floor of this ladder, not the fix.
 
 ## References
 - `references/security-audit.md` — diff threat modeling, OWASP/authz/IDOR & secret/dep scan checklist.
