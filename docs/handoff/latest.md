@@ -15,7 +15,7 @@ Ship v7.5.0 across 15 host-agnostic skills: cold-start session pickup (`state-ma
 - **Tree SHA**: `d57a415edceb60c033fca91ee10fd0220b6a6087`
 - **Dirty**: `clean`
 
-`pickup` on this exact state returns `CLEAN_MATCH` (HEAD and Tree SHA both match, source clean).
+`pickup` here reports `FORWARD_DRIFT` (exactly 1 commit ahead, clean fast-forward) — and that is correct by design: a handoff is committed *after* the state it records, so the commit carrying this file is always one commit beyond its own anchor. Chasing a `CLEAN_MATCH` fixed point would require embedding the file's own SHA inside itself. `DIVERGED` is the verdict that must never be wrong.
 
 ## State
 
