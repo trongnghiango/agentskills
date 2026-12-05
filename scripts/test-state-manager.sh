@@ -313,5 +313,298 @@ ei_block "$ROOT/templates/AGENTS.md.snippet" > "$EI_TMP/block-repo-snippet.txt"
 cmp -s "$EI_TMP/block-default-snippet.txt" "$EI_TMP/block-repo-snippet.txt"
 check "default --snippet copies the repo template block verbatim" 0 $?
 
+# ---------- pickup: cold-start resume verdicts + disaster recovery ----------
+# A fresh session must learn mechanically whether it may write (CLEAN_MATCH),
+# must catch up first (FORWARD_DRIFT), or must stop and repair (DIVERGED).
+# Every fixture here is a throwaway git repo under $TMP: the real repo is never
+# touched, recovery always goes through `git restore --source=<handoff_head>`,
+# and `git reset --hard` is never used (git-guardian R2/R8).
+if ! command -v git >/dev/null 2>&1; then
+  echo "WARN: git not found — skipping pickup verdict tests"
+else
+  GR="$TMP/pickup-proj"
+  gsetup() {
+    rm -rf "$GR"
+    mkdir -p "$GR/.agents/scripts" "$GR/.agents/memory/features" "$GR/docs/handoff" \
+             "$GR/src/a" "$GR/src/b" "$GR/src/c" "$GR/src/d"
+    cd "$GR" || exit 1
+    git init -q .
+    git config user.email "state-manager-test@example.com"
+    git config user.name "state-manager test"
+    git config commit.gpgsign false
+    cp "$ROOT/runtime-templates/state-manager.js" .agents/scripts/state-manager.js
+    for m in a:one b:two c:three d:four; do
+      printf "module.exports = '%s';\n" "${m#*:}" > "src/${m%%:*}/${m#*:}.js"
+    done
+    cat > verify.sh <<'EOS'
+#!/usr/bin/env bash
+set -u
+fail=0
+while IFS= read -r -d '' f; do node --check "$f" || fail=1; done < <(find src -type f -name '*.js' -print0 2>/dev/null)
+for expected in src/a/one.js src/b/two.js src/c/three.js src/d/four.js; do
+  [ -f "$expected" ] || { echo "missing module: $expected"; fail=1; }
+done
+[ "$fail" -eq 0 ] || exit 1
+echo "verify: every src/**/*.js parses and all four modules are present"
+EOS
+    chmod +x verify.sh
+    printf '{"feature":"auth","current_state":"TEST_GATE","history":[]}\n' > .agents/memory/features/auth.json
+    printf '{"feature":"billing","current_state":"EXECUTE_BE","history":[]}\n' > .agents/memory/features/billing.json
+    printf 'ts\tfeature\tstate\tdecision\n2026-01-01T00:00:00Z\tauth\tTEST_GATE\tkeep modules independent\n' > .agents/memory/decisions.tsv
+    git add -A >/dev/null 2>&1
+    git commit -qm "feat: four src modules with green verification" >/dev/null 2>&1
+  }
+  # v2.0-shaped handoff: machine-readable HEAD + Tree SHA anchors plus the
+  # human sections a cold session reads (Focus / Verification / Next steps).
+  write_handoff() { # <head> <tree>
+    cat > docs/handoff/latest.md <<EOS
+# Context Handoff — pickup fixture
+
+## Focus
+Ship the four-module feature without losing work between sessions.
+
+## Handoff reason
+\`phase-complete\`
+
+## Repo state
+- **Branch**: fixture
+- **HEAD**: $1 feat: four src modules with green verification
+- **Tree SHA**: $2
+- **Dirty**: clean
+
+## State
+Four modules present, verification green.
+
+## Contract & Invariants
+Each module is independent so half the tree can be restored without the other half.
+
+## Verification
+\`\`\`bash
+bash verify.sh
+\`\`\`
+
+## Decisions
+- **Keep modules independent**: a lost module can be restored on its own.
+
+## Dead ends (Do NOT retry)
+- N/A
+
+## Next steps
+1. Add tests for \`src/d/four.js\`
+2. Tag the release
+
+## Blockers
+N/A
+EOS
+  }
+  pk()      { node .agents/scripts/state-manager.js pickup "$@"; }
+  pkabs()   { node "$ROOT/runtime-templates/state-manager.js" pickup "$@"; }
+  pkq()     { node .agents/scripts/state-manager.js pickup "$@" >/dev/null 2>&1; echo $?; }
+  pkv()     { node .agents/scripts/state-manager.js pickup --json "$@" | node -e '
+    let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>{
+      process.stdout.write(JSON.parse(r).verdict);
+    });'; }
+  pkfield() { # <dotted.path> [flags...]
+    local expr="$1"; shift
+    node .agents/scripts/state-manager.js pickup --json "$@" | node -e '
+      let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>{
+        let cur=JSON.parse(r);
+        for (const p of process.argv[1].split(".")) { if (cur==null) break; cur=cur[p]; }
+        process.stdout.write(cur===undefined?"<undefined>":(cur!==null&&typeof cur==="object"?JSON.stringify(cur):String(cur)));
+      });' "$expr"
+  }
+  pkdrift() { # "<STATUS> <path>" per drift entry
+    node .agents/scripts/state-manager.js pickup --json "$@" | node -e '
+      let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>{
+        process.stdout.write(JSON.parse(r).drift.map((d)=>d.status+" "+d.path).join("\n"));
+      });'
+  }
+  memory_fingerprint() { # content + path hash of the whole .agents/memory tree
+    ( cd .agents/memory 2>/dev/null || exit 1
+      find . -type f -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+        printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"
+      done ) | sha256sum | cut -d' ' -f1
+  }
+  memory_files() { ( cd .agents/memory 2>/dev/null && find . -type f | LC_ALL=C sort ) ; }
+
+  # (a) a handoff whose HEAD + Tree SHA match the disk -> CLEAN_MATCH
+  # The handoff itself is written after its commit, so it is untracked bookkeeping;
+  # that must not be mistaken for lost source.
+  gsetup
+  BASE_H="$(git rev-parse HEAD)"
+  BASE_T="$(git rev-parse HEAD^{tree})"
+  write_handoff "$BASE_H" "$BASE_T"
+  # Snapshot before the FIRST pickup invocation: a side effect that happens only
+  # on the first run would otherwise be baked into the baseline below.
+  MEM_FIRST="$(memory_fingerprint)"
+  MEM_FILES_FIRST="$(memory_files)"
+  pk >/dev/null 2>&1
+  check "first-ever pickup leaves .agents/memory byte-identical" "$MEM_FIRST" "$(memory_fingerprint)"
+  check "first-ever pickup creates no file in .agents/memory" "$MEM_FILES_FIRST" "$(memory_files)"
+  check "pickup creates no scratch file outside memory either" "absent" \
+    "$([ -e .agents/pickup-last.json ] && echo present || echo absent)"
+  check "pickup verdict is CLEAN_MATCH when HEAD + Tree SHA match" "CLEAN_MATCH" "$(pkv)"
+  check "CLEAN_MATCH exits 0 (safe to write)" "0" "$(pkq)"
+  check "CLEAN_MATCH reports head_match" "true" "$(pkfield head_match)"
+  check "CLEAN_MATCH reports tree_match" "true" "$(pkfield tree_match)"
+  check "CLEAN_MATCH reports the source tree as clean" "true" "$(pkfield source_clean)"
+  check "pickup extracts Focus from the handoff" \
+    "Ship the four-module feature without losing work between sessions." "$(pkfield focus)"
+  check "pickup extracts the Verification command" '["bash verify.sh"]' "$(pkfield verification)"
+  check "pickup extracts Next steps item #1" "yes" \
+    "$(pkfield next_step_1 | grep -q 'Add tests for' && echo yes || echo no)"
+  check "pickup lists both feature states" "2" "$(pkfield features.length)"
+  check "pickup lists each feature slug + current_state" "auth=TEST_GATE,billing=EXECUTE_BE" \
+    "$(pkfield features | node -e 'let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>{process.stdout.write(JSON.parse(r).map((f)=>f.slug+"="+f.current_state).join(","))});')"
+  check "untracked handoff is bookkeeping, not source drift" "docs/handoff/latest.md" \
+    "$(pkfield bookkeeping_dirty.0.path)"
+  pk > "$TMP/pk-human.out" 2>&1
+  grep -q "pickup: CLEAN_MATCH" "$TMP/pk-human.out"
+  check "human output names the verdict on the first line" 0 $?
+  check "--feature narrows the feature list to one slug" "1" "$(pkfield features.length --feature auth)"
+  check "--feature keeps the verdict" "CLEAN_MATCH" "$(pkv --feature auth)"
+  check "--feature with an unknown slug lists nothing but still reports the verdict" "0|CLEAN_MATCH" \
+    "$(pkfield features.length --feature nope)|$(pkv --feature nope)"
+
+  # (f) pickup is strictly read-only: no write, no mkdir, no log append in memory
+  MEM_BEFORE="$(memory_fingerprint)"
+  MEM_FILES_BEFORE="$(memory_files)"
+  pk >/dev/null 2>&1; pk --json >/dev/null 2>&1; pk --feature auth >/dev/null 2>&1
+  check "pickup leaves every .agents/memory byte unchanged (content hash)" "$MEM_BEFORE" "$(memory_fingerprint)"
+  check "pickup creates no file in .agents/memory" "$MEM_FILES_BEFORE" "$(memory_files)"
+  [ ! -e .agents/memory/features/gamma.json ]
+  check "pickup does not materialise state for an untouched feature" "missing" \
+    "$([ -e .agents/memory/features/gamma.json ] && echo present || echo missing)"
+
+  # (g) --json is machine-readable
+  pk --json > "$TMP/pk.json" 2>/dev/null
+  node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.exit(o.verdict===process.argv[2]?0:1)' "$TMP/pk.json" CLEAN_MATCH
+  check "--json output parses and carries the verdict" 0 $?
+  node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const need=["verdict","drift","features","verification","next_step_1","handoff_head","handoff_tree_sha","commits_ahead"];process.exit(need.every((k)=>k in o)?0:1)' "$TMP/pk.json"
+  check "--json carries every collected field" 0 $?
+  check "--json drift list is empty on a clean match" "[]" "$(pkfield drift)"
+
+  # (b) one valid commit after the handoff -> FORWARD_DRIFT, exactly 1 ahead
+  printf 'session notes\n' > notes.txt
+  git add notes.txt && git commit -qm "docs: record session notes" >/dev/null
+  check "pickup verdict is FORWARD_DRIFT after one new commit" "FORWARD_DRIFT" "$(pkv)"
+  check "FORWARD_DRIFT exits 0 (catch up, then proceed)" "0" "$(pkq)"
+  check "FORWARD_DRIFT reports exactly one commit ahead" "1" "$(pkfield commits_ahead)"
+  check "FORWARD_DRIFT lists the ahead commit subject" "docs: record session notes" "$(pkfield ahead_subjects.0)"
+  check "FORWARD_DRIFT reports head_match false" "false" "$(pkfield head_match)"
+  pk > "$TMP/pk-forward.out" 2>&1
+  grep -q "docs: record session notes" "$TMP/pk-forward.out"
+  check "human output lists the commits to read" 0 $?
+
+  # (c) delete half of src/ WITHOUT committing -> DIVERGED, exact paths listed
+  # Re-anchor the handoff on the current HEAD first: that is what a session does
+  # when it writes a fresh handoff, and it keeps "restore -> CLEAN_MATCH" exact.
+  BASE_H="$(git rev-parse HEAD)"; BASE_T="$(git rev-parse HEAD^{tree})"
+  write_handoff "$BASE_H" "$BASE_T"
+  check "re-baselined handoff over the forward drift is CLEAN_MATCH" "CLEAN_MATCH" "$(pkv)"
+  rm -rf src/c src/d
+  check "uncommitted deletion of half of src/ is DIVERGED" "DIVERGED" "$(pkv)"
+  check "DIVERGED exits 5 (stop and repair)" "5" "$(pkq)"
+  check "DIVERGED reports the source tree dirty" "false" "$(pkfield source_clean)"
+  check "DIVERGED drift lists the deleted module src/c/three.js" "yes" \
+    "$(pkdrift | grep -qx 'D src/c/three.js' && echo yes || echo no)"
+  check "DIVERGED drift lists the deleted module src/d/four.js" "yes" \
+    "$(pkdrift | grep -qx 'D src/d/four.js' && echo yes || echo no)"
+  check "DIVERGED drift marks exactly two paths as deleted" "2" \
+    "$(pkdrift | grep -c '^D ')"
+  check "DIVERGED recovery advice uses git restore --source" "yes" \
+    "$(pkfield recovery | grep -q 'git restore --source=' && echo yes || echo no)"
+  check "DIVERGED recovery recipe is git restore --source only" "0" \
+    "$(pkfield recovery | grep -c 'reset --hard')"
+  check "DIVERGED recovery note warns against git reset --hard" "1" \
+    "$(pkfield recovery_note | grep -c 'never git reset --hard')"
+  bash verify.sh >/dev/null 2>&1
+  check "verification fails while half of src/ is missing" 1 $?
+  # Safe recovery (git-guardian R2/R8): restore from the recorded commit, never reset --hard.
+  git restore --source="$BASE_H" -- src/
+  check "git restore --source=<handoff_head> -- src/ exits 0" 0 $?
+  bash verify.sh >/dev/null 2>&1
+  check "verification goes green again after restore" 0 $?
+  check "pickup returns to CLEAN_MATCH after the restore" "CLEAN_MATCH" "$(pkv)"
+
+  # (d) commit the deletion: HEAD moves, verification FAILS -> DIVERGED; salvage with restore
+  BASE_H="$(git rev-parse HEAD)"; BASE_T="$(git rev-parse HEAD^{tree})"
+  write_handoff "$BASE_H" "$BASE_T"
+  check "re-baselined handoff re-verifies as CLEAN_MATCH" "CLEAN_MATCH" "$(pkv)"
+  rm -rf src/c src/d
+  git add -A && git commit -qm "chore: drop half of src" >/dev/null
+  check "committed deletion of half of src/ is DIVERGED" "DIVERGED" "$(pkv)"
+  check "committed deletion reports one commit ahead" "1" "$(pkfield commits_ahead)"
+  check "committed deletion drift lists the deleted path" "yes" \
+    "$(pkdrift | grep -qx 'D src/d/four.js' && echo yes || echo no)"
+  bash verify.sh >/dev/null 2>&1
+  check "verification fails after committing the deletion" 1 $?
+  git restore --source="$BASE_H" -- src/
+  git add -A && git commit -qm "revert: restore modules c and d from the handoff" >/dev/null 2>&1
+  check "salvage commit after git restore --source exits 0" 0 $?
+  bash verify.sh >/dev/null 2>&1
+  check "verification green after salvaging from the handoff" 0 $?
+  check "salvage leaves no drift against the handoff tree" "0" "$(pkfield drift.length)"
+  check "salvage reads as FORWARD_DRIFT (content restored, history moved)" "FORWARD_DRIFT" "$(pkv)"
+
+  # (e) no handoff -> NO_HANDOFF, never a false CLEAN_MATCH
+  mv docs/handoff/latest.md "$TMP/handoff-saved.md"
+  check "missing docs/handoff/latest.md yields NO_HANDOFF" "NO_HANDOFF" "$(pkv)"
+  check "NO_HANDOFF exits 6" "6" "$(pkq)"
+  check "NO_HANDOFF is never CLEAN_MATCH" "0" "$(pk | grep -c 'CLEAN_MATCH')"
+  printf '# Handoff\n\n## Focus\nNo machine anchors here.\n' > docs/handoff/latest.md
+  check "handoff without HEAD/Tree SHA anchors yields NO_HANDOFF" "NO_HANDOFF" "$(pkv)"
+  check "anchor-less handoff is never CLEAN_MATCH" "0" "$(pk | grep -c 'CLEAN_MATCH')"
+  write_handoff "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})"
+
+  # (h) parser edge case: a deleted path with a SPACE and Vietnamese diacritics
+  mkdir -p 'src/mô-đun'
+  printf "module.exports = 'unicode';\n" > 'src/mô-đun/ghi chú.js'
+  git add -A && git commit -qm "feat: add unicode module" >/dev/null
+  UNI_H="$(git rev-parse HEAD)"; UNI_T="$(git rev-parse HEAD^{tree})"
+  write_handoff "$UNI_H" "$UNI_T"
+  check "unicode fixture verifies as CLEAN_MATCH before the deletion" "CLEAN_MATCH" "$(pkv)"
+  rm -rf 'src/mô-đun'
+  check "deleting a unicode + space path is DIVERGED" "DIVERGED" "$(pkv)"
+  check "DIVERGED reports 'D src/mô-đun/ghi chú.js' verbatim" "D src/mô-đun/ghi chú.js" "$(pkdrift | head -n 1)"
+  check "unicode drift path is neither quoted nor octal-escaped" "0" \
+    "$(pkdrift | grep -c '\\\\' )"
+  check "unicode drift path is the only drift entry" "1" "$(pkfield drift.length)"
+  git restore --source="$UNI_H" -- src/
+  check "unicode path restored, verdict CLEAN_MATCH" "CLEAN_MATCH" "$(pkv)"
+  bash verify.sh >/dev/null 2>&1
+  check "verification green again with the unicode module restored" 0 $?
+
+  # rewritten history: the handoff commit is no longer an ancestor -> DIVERGED.
+  # The branch switch below happens inside this throwaway fixture under $TMP,
+  # never in the repository under test.
+  ORPHAN="$(git commit-tree "$(git rev-parse HEAD^{tree})" -m "orphan: rewritten history")"
+  git switch -q --detach "$ORPHAN"
+  check "rewritten history (handoff commit not an ancestor) is DIVERGED" "DIVERGED" "$(pkv)"
+  check "rewritten history names the ancestry problem" "yes" \
+    "$(node .agents/scripts/state-manager.js pickup --json | node -e '
+      let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>{
+        const o=JSON.parse(r);
+        process.stdout.write(/not a descendant|does not exist/.test(o.reason)?"yes":"no");
+      });')"
+  git switch -q -
+
+  # (i) a directory that is NOT a git repo must never crash or claim CLEAN_MATCH
+  NG="$TMP/pickup-notgit"
+  rm -rf "$NG"; mkdir -p "$NG/docs/handoff" "$NG/.agents/memory"
+  cp "$TMP/handoff-saved.md" "$NG/docs/handoff/latest.md"
+  cd "$NG" || exit 1
+  check "non-git dir with a handoff is DIVERGED (cannot verify)" "DIVERGED" "$(pkabs --json | node -e 'let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>process.stdout.write(JSON.parse(r).verdict));')"
+  pkabs >/dev/null 2>&1
+  check "non-git dir exits non-zero" 5 $?
+  check "non-git dir never prints CLEAN_MATCH" "0" "$(pkabs 2>/dev/null | grep -c 'CLEAN_MATCH')"
+  check "non-git dir does not print a stack trace" "0" "$(pkabs 2>&1 >/dev/null | grep -c 'TypeError\|Uncaught\|    at ')"
+  rm -rf "$NG/docs"
+  check "non-git dir without a handoff is NO_HANDOFF" "NO_HANDOFF" "$(pkabs --json | node -e 'let r="";process.stdin.on("data",(d)=>{r+=d});process.stdin.on("end",()=>process.stdout.write(JSON.parse(r).verdict));')"
+  pkabs >/dev/null 2>&1
+  check "non-git dir without a handoff exits 6" 6 $?
+  cd "$TMP" || exit 1
+fi
+
 echo "state-manager tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

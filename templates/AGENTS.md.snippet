@@ -26,5 +26,6 @@ Before **any** git command (`status`, `add`, `commit`, `push`, `checkout`, `reba
 
 - **Gate Honesty**: Never pass an invented string to `state-manager.js --approved-by-user`; pass only the user's actual reply. Always record RED/GREEN test runs through `state-manager.js test`.
 - **Tier‑2 activation**: when `.agents/scripts/state-manager.js` exists, this project runs with mechanical gates — persist state per `--feature <slug>` instead of relying on chat-only confirmations.
+- **Cold-start pickup**: when a fresh session opens with "tiếp tục" / "làm tiếp" / "continue" / "resume" and no new task, run `node .agents/scripts/state-manager.js pickup` (or read `docs/handoff/latest.md` in Tier 1) and classify `CLEAN_MATCH` / `FORWARD_DRIFT` / `DIVERGED` before touching code — on `DIVERGED`, `HARD STOP` and never overwrite.
 - **Language Mirroring**: Keep internal reasoning, commands, state payloads, commit messages, and code in English; mirror the user's input language (Vietnamese or English) in every question, confirmation, and report.
 <!-- ka:gate-rule:end -->

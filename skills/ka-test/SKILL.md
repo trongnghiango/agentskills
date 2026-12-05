@@ -1,6 +1,6 @@
 ---
 name: ka-test
-description: "Test architect & TDD coach. Dùng khi user nói 'test', 'TDD', 'viết test', 'kiểm thử', 'coverage', 'flaky', 'flaky test suite', 'chạy lại là xanh', hoặc cần test tái hiện bug (Vitest/Jest, Pytest, Go test, JUnit, Cargo test, Playwright...). Bắt buộc thấy test fail trước khi code (RED→GREEN), chọn tầng test nhanh nhất. Do NOT use for CI infra (ka-ops) hay debug lỗi chưa rõ nguyên nhân (ka-debug)."
+description: "Test architect & TDD coach. Dùng khi user nói 'test', 'TDD', 'viết test', 'kiểm thử', 'coverage thấp', 'tăng coverage', 'flaky', 'flaky test suite', 'chạy lại là xanh', hoặc cần test tái hiện bug (Vitest/Jest, Pytest, Go test, JUnit, Cargo test, Playwright...). Bắt buộc thấy test fail trước khi code (RED→GREEN), chọn tầng test nhanh nhất. Do NOT use for CI infra (ka-ops) hay debug lỗi chưa rõ nguyên nhân (ka-debug)."
 license: Proprietary - internal ka-team use only
 compatibility: Universal & host-agnostic. Works with any language test runner directly (Tier 1) or records runs via `.agents/scripts/state-manager.js` (Tier 2).
 metadata:

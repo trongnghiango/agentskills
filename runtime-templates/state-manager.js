@@ -14,7 +14,8 @@
  *   - State is scoped per feature (--feature <slug>) so parallel features do not collide.
  *
  * Exit codes: 0 ok | 1 usage / invalid transition | 2 missing test evidence |
- *             3 test run did not match its phase | 4 human approval missing
+ *             3 test run did not match its phase | 4 human approval missing |
+ *             5 pickup verdict DIVERGED (stop and repair) | 6 pickup NO_HANDOFF
  */
 
 const fs = require('fs');
@@ -39,7 +40,7 @@ const VALUE_FLAGS = new Set([
   'skip-red', 'cases', 'phase', 'cmd', 'timeout', 'evidence', 'expect', 'expect-regex',
   'decision', 'why', 'result',
 ]);
-const BOOL_FLAGS = new Set(['dry-run', 'reset-retries']);
+const BOOL_FLAGS = new Set(['dry-run', 'reset-retries', 'json']);
 
 const USAGE = `
 Usage:
@@ -50,6 +51,10 @@ Usage:
   node state-manager.js update --proposal <KEY> [--feature <slug>] [--route <ROUTE>] [--completed-file <PATH>]
                                [--approved-by-user "<user reply, verbatim>"] [--skip-red "<reason>"]
                                [--cases "case a; case b"] [--reset-retries] [--dry-run]
+  node state-manager.js pickup [--feature <slug>] [--json]
+                               (READ-ONLY cold-start resume check: verifies docs/handoff/latest.md
+                                against the real git HEAD / Tree SHA. Verdicts: CLEAN_MATCH |
+                                FORWARD_DRIFT | DIVERGED | NO_HANDOFF. Never writes memory.)
 `;
 
 function die(message, code = 1) {
@@ -424,6 +429,422 @@ function cmdUpdate(flags) {
   console.log(`🔔 TRANSITION: [${from}] -> [${to}]`);
 }
 
+// ---------- pickup: READ-ONLY cold-start resume check ----------
+//
+// The question a fresh session must answer without guessing: may I write?
+//   CLEAN_MATCH   → yes, disk == the state the handoff recorded.
+//   FORWARD_DRIFT → yes, but catch up first (clean fast-forward, nothing deleted).
+//   DIVERGED      → NO. Evidence is ambiguous or work is missing; repair or ask.
+//   NO_HANDOFF    → nothing to verify against; do not invent progress.
+//
+// Biased deliberately toward DIVERGED: a false DIVERGED costs one question, a
+// false CLEAN_MATCH lets an agent overwrite work that only exists in the tree.
+// This command never writes: no state save, no mkdir, no log append.
+
+const HANDOFF_REL = 'docs/handoff/latest.md';
+const PICKUP_EXIT = { CLEAN_MATCH: 0, FORWARD_DRIFT: 0, DIVERGED: 5, NO_HANDOFF: 6 };
+
+// Any of these in the diff since the handoff means content disappeared → DIVERGED.
+// ('R'/'C' keep the bytes, so a rename is progress, not loss.)
+const LOSSY_STATUSES = new Set(['D', 'T', 'U']);
+
+function runGit(args) {
+  const r = spawnSync('git', args, { encoding: 'utf8', cwd: process.cwd(), maxBuffer: 64 * 1024 * 1024 });
+  if (r.error) return { ok: false, out: '', err: String(r.error.message || r.error), status: null };
+  return { ok: r.status === 0, out: r.stdout || '', err: r.stderr || '', status: r.status };
+}
+
+// `git status --porcelain -z` → tokens: "XY <path>\0" (+ "<old-path>\0" for R/C).
+// Never split on spaces: paths contain spaces and Vietnamese diacritics.
+function parseStatusZ(raw) {
+  const tokens = raw.split('\0');
+  const entries = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (!token || token.length < 4) continue;
+    const status = token.slice(0, 2);
+    const entry = { status: status.trim(), path: token.slice(3) };
+    if (status[0] === 'R' || status[0] === 'C') entry.from = tokens[++i] || '';
+    entries.push(entry);
+  }
+  return entries;
+}
+
+// `git diff --name-status -z` → tokens: "<status>\0<path>\0" (+ "<old>\0<new>\0" for R/C).
+function parseNameStatusZ(raw) {
+  const tokens = raw.split('\0');
+  const entries = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const head = tokens[i];
+    if (!head) continue;
+    const m = /^([A-Z])(\d*)$/.exec(head);
+    if (!m) continue;
+    const status = `${m[1]}${m[2]}`;
+    if (m[1] === 'R' || m[1] === 'C') {
+      entries.push({ status, from: tokens[i + 1] || '', path: tokens[i + 2] || '' });
+      i += 2;
+    } else {
+      entries.push({ status, path: tokens[i + 1] || '' });
+      i += 1;
+    }
+  }
+  return entries;
+}
+
+function handoffSection(text, name) {
+  const lines = text.split(/\r?\n/);
+  const heading = new RegExp(`^\\s{0,3}#{1,6}\\s*${name}\\b`, 'i');
+  const start = lines.findIndex((l) => heading.test(l));
+  if (start === -1) return null;
+  const body = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^\s{0,3}#{1,6}\s+\S/.test(lines[i])) break;
+    body.push(lines[i]);
+  }
+  return body.join('\n');
+}
+
+function firstLine(text) {
+  return String(text || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l) || '';
+}
+
+function collapse(text, max = 400) {
+  const one = String(text || '').replace(/\s+/g, ' ').trim();
+  return one.length > max ? `${one.slice(0, max - 1)}…` : one;
+}
+
+function shaAfterLabel(lines, labelRe) {
+  for (const line of lines) {
+    const core = line.replace(/^[\s|>*_#-]+/, '');
+    if (!labelRe.test(core)) continue;
+    const m = /\b[0-9a-fA-F]{40}\b/.exec(line);
+    if (m) return m[0].toLowerCase();
+  }
+  return null;
+}
+
+function readHandoff(file) {
+  const out = {
+    path: HANDOFF_REL, found: false, head: null, tree_sha: null,
+    focus: null, verification: [], next_step_1: null, reason: null,
+  };
+  if (!fs.existsSync(file)) {
+    out.reason = `${HANDOFF_REL} not found in ${process.cwd()}`;
+    return out;
+  }
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    out.reason = `cannot read ${HANDOFF_REL}: ${err.message}`;
+    return out;
+  }
+  out.found = true;
+  const lines = text.split(/\r?\n/);
+  out.head = shaAfterLabel(lines, /^head\b/i);
+  out.tree_sha = shaAfterLabel(lines, /^tree\s*sha\b/i);
+
+  const focus = handoffSection(text, 'Focus');
+  out.focus = focus ? collapse(focus.split(/\r?\n/).find((l) => l.trim()) || '', 300) : null;
+
+  const verification = handoffSection(text, 'Verification');
+  if (verification) {
+    const cmds = [];
+    let inFence = false;
+    for (const line of verification.split(/\r?\n/)) {
+      if (/^\s*```/.test(line)) { inFence = !inFence; continue; }
+      if (inFence) {
+        const cmd = line.trim();
+        if (cmd && !cmd.startsWith('#')) cmds.push(cmd);
+      }
+    }
+    if (cmds.length === 0) {
+      // No fence: accept inline-code bullets such as "- Command: `npm test`".
+      for (const line of verification.split(/\r?\n/)) {
+        const m = /`([^`]+)`/.exec(line);
+        if (m && /test|verify|check|build|lint/i.test(line)) cmds.push(m[1].trim());
+      }
+    }
+    out.verification = cmds.slice(0, 10);
+  }
+
+  const nextSteps = handoffSection(text, 'Next steps');
+  if (nextSteps) {
+    const stepLines = nextSteps.split(/\r?\n/);
+    const start = stepLines.findIndex((l) => /^\s*(\d+)[.)]\s+/.test(l));
+    if (start !== -1) {
+      const chunks = [stepLines[start].replace(/^\s*\d+[.)]\s+/, '')];
+      for (let i = start + 1; i < stepLines.length; i++) {
+        const line = stepLines[i];
+        if (line.trim() === '' || /^\s*\d+[.)]\s+/.test(line) || /^\s*[-*]\s+/.test(line)) break;
+        chunks.push(line.trim());
+      }
+      out.next_step_1 = collapse(chunks.join(' '), 500);
+    }
+  }
+
+  if (!out.head || !out.tree_sha) {
+    out.reason = `${HANDOFF_REL} has no 40-hex HEAD / Tree SHA anchor (v2.0 handoff shape required)`;
+  }
+  return out;
+}
+
+function readFeatures(slug) {
+  const rows = [];
+  if (!fs.existsSync(FEATURES_DIR)) return rows;
+  for (const file of fs.readdirSync(FEATURES_DIR).filter((n) => n.endsWith('.json')).sort()) {
+    const feature = file.replace(/\.json$/, '');
+    if (slug && feature !== slug) continue;
+    let current = null;
+    try {
+      current = JSON.parse(fs.readFileSync(path.join(FEATURES_DIR, file), 'utf8')).current_state || null;
+    } catch {
+      current = '<unreadable>';
+    }
+    rows.push({ slug: feature, current_state: current });
+  }
+  return rows;
+}
+
+function readDecisionsTail(limit = 5) {
+  const file = path.join(MEMORY_DIR, 'decisions.tsv');
+  if (!fs.existsSync(file)) return [];
+  try {
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim() !== '');
+    const rows = lines[0] && lines[0].startsWith('ts\t') ? lines.slice(1) : lines;
+    return rows.slice(-limit);
+  } catch {
+    return [];
+  }
+}
+
+function gatherGit() {
+  const state = { is_repo: false, head: null, tree_sha: null, clean: null, error: null, entries: [] };
+  const inside = runGit(['rev-parse', '--is-inside-work-tree']);
+  if (!inside.ok || inside.out.trim() !== 'true') {
+    state.error = inside.ok ? 'not inside a git work tree' : firstLine(inside.err) || 'git rev-parse failed';
+    return state;
+  }
+  state.is_repo = true;
+  const head = runGit(['rev-parse', 'HEAD']);
+  if (!head.ok) {
+    state.error = firstLine(head.err) || 'git rev-parse HEAD failed';
+    return state;
+  }
+  state.head = head.out.trim().toLowerCase();
+  const tree = runGit(['rev-parse', 'HEAD^{tree}']);
+  state.tree_sha = tree.ok ? tree.out.trim().toLowerCase() : null;
+  const status = runGit(['status', '--porcelain', '-z', '--untracked-files=all']);
+  state.entries = status.ok ? parseStatusZ(status.out) : [];
+  state.clean = status.ok && state.entries.length === 0;
+  if (!status.ok) {
+    state.error = firstLine(status.err) || 'git status failed';
+    return state;
+  }
+  // A handoff is written AFTER the commit it records, so the handoff file itself
+  // (and the memory it summarises) is expected to differ. Treat it as bookkeeping
+  // and look at whether any SOURCE path is dirty — otherwise CLEAN_MATCH would be
+  // unreachable in practice and agents would learn to ignore the verdict.
+  state.substantive = state.entries.filter((e) => !isBookkeepingPath(e.path) && !isBookkeepingPath(e.from));
+  state.bookkeeping_dirty = state.entries.length - state.substantive.length;
+  return state;
+}
+
+// Handoff documents and the memory dir are written by the resume machinery
+// itself; they never represent source code that could be lost.
+const BOOKKEEPING_PREFIXES = ['docs/handoff/', '.agents/memory/'];
+
+function isBookkeepingPath(p) {
+  if (!p) return false;
+  const norm = String(p).replace(/\\/g, '/');
+  return BOOKKEEPING_PREFIXES.some((prefix) => norm === prefix.slice(0, -1) || norm.startsWith(prefix));
+}
+
+// Fingerprint of the tree we would be writing on top of: committed HEAD plus any
+// uncommitted source changes. Equal fingerprints + clean source = nothing to lose.
+function decideVerdict(handoff, git) {
+  if (!handoff.found || !handoff.head || !handoff.tree_sha) {
+    return { verdict: 'NO_HANDOFF', reason: handoff.reason || `no usable anchor in ${HANDOFF_REL}` };
+  }
+  if (!git.is_repo || !git.head) {
+    return { verdict: 'DIVERGED', reason: `cannot verify handoff: ${git.error || 'no git HEAD'}` };
+  }
+  const dirtySource = git.substantive || [];
+  const listPaths = (entries) => entries.slice(0, 5).map((e) => `${e.status.trim() || '??'} ${e.path}`).join(', ');
+  const dirtyNote = dirtySource.length
+    ? `: ${listPaths(dirtySource)}${dirtySource.length > 5 ? `, … ${dirtySource.length - 5} more` : ''}`
+    : '';
+
+  // The strongest signal, independent of commit identity: does the tree on disk
+  // still contain exactly what the handoff recorded?
+  if (git.head === handoff.head) {
+    if (git.tree_sha === handoff.tree_sha && dirtySource.length === 0) {
+      return { verdict: 'CLEAN_MATCH', reason: 'handoff HEAD + Tree SHA match the working tree exactly' };
+    }
+    if (git.tree_sha !== handoff.tree_sha) {
+      return { verdict: 'DIVERGED', reason: `HEAD matches the handoff but the tree fingerprint does not (recorded ${handoff.tree_sha}, now ${git.tree_sha})` };
+    }
+    return { verdict: 'DIVERGED', reason: `HEAD and tree match the handoff, but uncommitted source changes exist${dirtyNote} — commit or restore them deliberately before writing` };
+  }
+
+  // The recorded commit must still exist here; a shallow clone or a rewritten
+  // history that dropped it cannot be verified, so it is never a match.
+  const known = runGit(['cat-file', '-e', `${handoff.head}^{commit}`]);
+  if (!known.ok) {
+    return { verdict: 'DIVERGED', reason: `handoff HEAD ${handoff.head} does not exist in this repository (shallow clone, branch switch, or rewritten history)` };
+  }
+  const ancestor = runGit(['merge-base', '--is-ancestor', handoff.head, git.head]);
+  if (ancestor.status !== 0) {
+    return { verdict: 'DIVERGED', reason: `current HEAD is not a descendant of handoff HEAD ${handoff.head} (branch switch or history rewrite)` };
+  }
+  const count = runGit(['rev-list', '--count', `${handoff.head}..${git.head}`]);
+  const ahead = count.ok ? Number(count.out.trim()) : 0;
+  if (!ahead) {
+    return { verdict: 'DIVERGED', reason: 'HEAD differs from the handoff but no commits separate them — history is inconsistent' };
+  }
+  if (dirtySource.length) {
+    return { verdict: 'DIVERGED', reason: `${ahead} commit(s) ahead of the handoff, and uncommitted source changes exist${dirtyNote} — not a clean fast-forward` };
+  }
+  return { verdict: 'FORWARD_DRIFT', reason: `clean fast-forward: ${ahead} commit${ahead === 1 ? '' : 's'} after handoff HEAD`, ahead };
+}
+
+function cmdPickup(flags) {
+  const feature = featureSlug(flags);
+  const handoff = readHandoff(path.join(process.cwd(), 'docs', 'handoff', 'latest.md'));
+  const git = gatherGit();
+  const decision = decideVerdict(handoff, git);
+
+  // Diff the recorded commit against the working tree (committed + uncommitted
+  // tracked changes). This is what a fresh session would have to reconcile.
+  // Bookkeeping paths are excluded: a handoff is always written after the commit
+  // it records, so it always differs from its own anchor.
+  let drift = [];
+  if (handoff.head && git.is_repo && git.head) {
+    const diff = runGit(['diff', '--name-status', '-z', handoff.head, '--', '.']);
+    if (diff.ok) drift = parseNameStatusZ(diff.out).filter((d) => !isBookkeepingPath(d.path) && !isBookkeepingPath(d.from));
+  }
+  const untracked = (git.entries || [])
+    .filter((e) => e.status === '??' && !isBookkeepingPath(e.path))
+    .map((e) => e.path);
+  const bookkeepingDirty = (git.entries || [])
+    .filter((e) => isBookkeepingPath(e.path) || isBookkeepingPath(e.from))
+    .map((e) => ({ status: e.status, path: e.path }));
+
+  let verdict = decision.verdict;
+  let reason = decision.reason;
+  if (verdict === 'FORWARD_DRIFT') {
+    const lost = drift.filter((d) => LOSSY_STATUSES.has(d.status[0]));
+    if (lost.length) {
+      verdict = 'DIVERGED';
+      reason = `${decision.ahead} commit(s) ahead, but ${lost.length} path(s) were deleted or type-changed since the handoff — treat as lost work`;
+    }
+  }
+
+  let aheadSubjects = [];
+  let ahead = decision.ahead || 0;
+  if (verdict !== 'NO_HANDOFF' && handoff.head && git.is_repo && git.head && git.head !== handoff.head) {
+    const log = runGit(['log', '--reverse', '--format=%s', `${handoff.head}..${git.head}`]);
+    if (log.ok) aheadSubjects = log.out.split(/\r?\n/).filter((l) => l.trim() !== '');
+    ahead = aheadSubjects.length || ahead;
+  }
+
+  const result = {
+    verdict,
+    reason,
+    checked_at: new Date().toISOString(),
+    handoff_path: HANDOFF_REL,
+    handoff_found: handoff.found,
+    handoff_head: handoff.head,
+    handoff_tree_sha: handoff.tree_sha,
+    current_head: git.head,
+    current_tree_sha: git.tree_sha,
+    head_match: Boolean(handoff.head && git.head && handoff.head === git.head),
+    tree_match: Boolean(handoff.tree_sha && git.tree_sha && handoff.tree_sha === git.tree_sha),
+    is_git_repo: git.is_repo,
+    clean: Boolean(git.clean),
+    source_clean: (git.substantive || []).length === 0,
+    bookkeeping_dirty: bookkeepingDirty,
+    commits_ahead: ahead,
+    ahead_subjects: aheadSubjects,
+    drift,
+    untracked,
+    focus: handoff.focus,
+    verification: handoff.verification,
+    next_step_1: handoff.next_step_1,
+    feature_filter: feature || null,
+    features: readFeatures(feature),
+    decisions_tail: readDecisionsTail(5),
+    // The recovery recipe is a separate field from the warning about the
+    // destructive alternative, so a test can assert each independently.
+    recovery: verdict === 'DIVERGED' && git.is_repo
+      ? `git restore --source=${handoff.head || '<handoff HEAD>'} -- <path>`
+      : null,
+    recovery_note: verdict === 'DIVERGED' && git.is_repo
+      ? 'restore from the recorded commit; never git reset --hard (it rewrites history and can drop uncommitted work)'
+      : null,
+  };
+
+  if (flags.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    printPickup(result);
+  }
+  process.exit(PICKUP_EXIT[verdict]);
+}
+
+function printPickup(r) {
+  const marker = { CLEAN_MATCH: '✅', FORWARD_DRIFT: '➡️ ', DIVERGED: '⛔', NO_HANDOFF: '❔' }[r.verdict];
+  console.log(`${marker} pickup: ${r.verdict}`);
+  console.log(`   reason:  ${r.reason}`);
+  console.log(`   handoff: ${r.handoff_path}${r.handoff_found ? '' : ' (missing)'}`);
+  if (r.handoff_head) console.log(`   recorded HEAD: ${r.handoff_head} (match: ${r.head_match ? 'yes' : 'no'})`);
+  if (r.handoff_tree_sha) console.log(`   recorded tree: ${r.handoff_tree_sha} (match: ${r.tree_match ? 'yes' : 'no'})`);
+  if (r.current_head && r.is_git_repo) {
+    const src = r.source_clean ? 'clean' : 'DIRTY';
+    console.log(`   current HEAD:  ${r.current_head} (source: ${src})`);
+  }
+  if (r.focus) console.log(`   focus:   ${r.focus}`);
+  if (r.commits_ahead) {
+    console.log(`   ahead:   ${r.commits_ahead} commit(s) — read these before writing:`);
+    for (const subject of r.ahead_subjects) console.log(`            - ${subject}`);
+  }
+  if (r.feature_filter) console.log(`   feature: ${r.feature_filter} (filtered)`);
+  if (r.features.length) {
+    console.log(`   states:  ${r.features.map((f) => `${f.slug}=${f.current_state}`).join(', ')}`);
+  }
+  if (r.verification.length) console.log(`   verify:  ${r.verification.join('  &&  ')}`);
+  if (r.next_step_1) console.log(`   next #1: ${r.next_step_1}`);
+  if (r.decisions_tail.length) {
+    const last = r.decisions_tail[r.decisions_tail.length - 1].split('\t')[3] || r.decisions_tail[r.decisions_tail.length - 1];
+    console.log(`   last decision: ${collapse(last, 160)}`);
+  }
+  if (r.drift.length) {
+    console.log(`   drift vs handoff (${r.drift.length}):`);
+    for (const d of r.drift.slice(0, 20)) {
+      const extra = d.from ? ` (was ${d.from})` : '';
+      console.log(`            ${d.status.padEnd(4)} ${d.path}${extra}`);
+    }
+    if (r.drift.length > 20) console.log(`            … ${r.drift.length - 20} more`);
+  }
+  if (r.untracked.length) {
+    console.log(`   untracked (${r.untracked.length}):`);
+    for (const p of r.untracked.slice(0, 10)) console.log(`            ??   ${p}`);
+  }
+  if (r.bookkeeping_dirty.length) {
+    console.log(`   bookkeeping (${r.bookkeeping_dirty.length}, does not affect the verdict):`);
+    for (const e of r.bookkeeping_dirty.slice(0, 5)) console.log(`            ${e.status.padEnd(4)} ${e.path}`);
+  }
+  if (r.verdict === 'DIVERGED') {
+    console.log('   → stop. Do not write over the tree; restore or ask the user.');
+    if (r.recovery) console.log(`   → safe recovery: ${r.recovery}`);
+    if (r.recovery_note) console.log(`   → ${r.recovery_note}`);
+  } else if (r.verdict === 'NO_HANDOFF') {
+    console.log('   → no anchor to verify against; write a handoff (ka-handoff) before resuming.');
+  } else if (r.verdict === 'FORWARD_DRIFT') {
+    console.log('   → catch up: read the commits above, re-run verification, then continue.');
+  }
+}
+
 // ---------- main ----------
 
 const { command, flags } = parseArgs(process.argv.slice(2));
@@ -433,6 +854,7 @@ switch (command) {
   case 'test': cmdTest(flags); break;
   case 'note': cmdNote(flags); break;
   case 'update': cmdUpdate(flags); break;
+  case 'pickup': cmdPickup(flags); break;
   default:
     console.log(USAGE);
     process.exit(1);

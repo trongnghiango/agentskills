@@ -329,11 +329,40 @@ check('real repo: static mode exits 0 and keeps the sync-facts summary format', 
   return line
 })
 
-check('real repo: heuristic --min-pct 95 exits 0 at the 97.5% baseline', () => {
+check('real repo: heuristic --min-pct 95 exits 0 at the 82/84 (97.6%) baseline', () => {
   const res = runCli(['--mode', 'heuristic', '--min-pct', '95'])
   assertEqual(res.status, 0, 'exit code at the CI floor')
-  assert(/heuristic lexical baseline: 77\/79 \(97\.5%\)/.test(res.stdout), `baseline drifted: ${JSON.stringify(res.stdout.split('\n').slice(-2))}`)
-  return '77/79 (97.5%) exit 0'
+  // The exact fraction is asserted on purpose: a description edit that silently changes
+  // routing accuracy must break this test rather than slide through CI.
+  assert(/heuristic lexical baseline: 82\/84 \(97\.6%\)/.test(res.stdout), `baseline drifted: ${JSON.stringify(res.stdout.split('\n').slice(-2))}`)
+  return '82/84 (97.6%) exit 0'
+})
+
+// Cold-start pickup is the point of v7.5: a brand-new session saying "continue" must land
+// on ka-workflow, while "summarize for the next session" must still land on ka-handoff.
+// Hard-coded expectations, because a routing regression here is invisible otherwise.
+check('real repo: cold-start phrases resolve to ka-workflow', () => {
+  const skills = loadSkills(REPO_ROOT)
+  const profiles = buildProfiles(skills)
+  const stop = new Set(['khi', 'cần', 'cho', 'các', 'một', 'với', 'hoặc', 'hay', 'trong', 'của', 'trước', 'sau', 'the', 'and', 'for', 'with', 'when', 'use', 'from'])
+  const route = (prompt) => {
+    const toks = tokenize(prompt).filter((t) => !stop.has(t))
+    let best = 'NONE', bs = 0
+    for (const p of profiles) {
+      if (p.aliasOnly) continue
+      let sc = 0
+      for (const t of toks) { if (p.pos.has(t)) sc += 2; if (p.neg.has(t)) sc -= 1.5 }
+      if (sc > bs) { bs = sc; best = p.name }
+    }
+    return bs < 2 ? 'NONE' : best
+  }
+  const got = {}
+  for (const q of ['tiếp tục', 'làm tiếp', 'tiếp tục công việc phiên trước', 'continue', 'resume feature auth đang làm dở']) {
+    got[q] = route(q)
+    assertEqual(got[q], 'ka-workflow', `cold-start prompt ${JSON.stringify(q)}`)
+  }
+  assertEqual(route('tóm tắt để session sau tiếp tục'), 'ka-handoff', 'handoff summary prompt must stay on ka-handoff')
+  return `5 cold-start -> ka-workflow, handoff summary -> ka-handoff (${JSON.stringify(got)})`
 })
 
 check('real repo: heuristic --min-pct 99 exits 1 (floor actually gates)', () => {
