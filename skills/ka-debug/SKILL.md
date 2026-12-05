@@ -45,6 +45,8 @@ Chi tiết checklist: `references/root-cause-playbook.md` mục Reproduce.
 - Sửa nguyên nhân gốc, không che triệu chứng.
 - GREEN, rồi chạy lại toàn bộ test liên quan.
 
+> **Attack the Premise** — nếu 2 lần sửa liên tiếp cùng dựa trên MỘT giả định và cùng fail ở cùng một cổng kiểm chứng: dừng sửa code. Viết giả định đó thành đúng một câu có thể sai (falsifiable), rồi chạy thí nghiệm kiểm tra thẳng câu đó trước khi thử hướng thứ ba. Hai lần cùng sai một giả định nghĩa là giả định sai, không phải fix chưa đủ mạnh.
+
 ### Pha 5 — Báo cáo
 ```
 Root cause: <1 câu>
@@ -82,3 +84,4 @@ Sau khi khắc phục sự cố nghiêm trọng, viết postmortem theo `templat
 - Dòng thời gian lấy từ nhật ký điều tra Pha 3, không viết lại từ trí nhớ.
 - Nguyên nhân gốc kỹ thuật, không phải "ai đó quên".
 - Action item có owner + hạn, map sang test/alert/runbook.
+- Lỗi cùng loại tái diễn ≥ 2 lần: không viết thêm ghi chú, khóa nó ở nấc cao nhất khả thi trong thang `Architecture → Types → Lint → Test` (lint phải nêu tên hàm/API thay thế).

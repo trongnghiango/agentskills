@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
-# ka-team pre-commit: skill lint + secret scan + JS syntax.
+# ka-team pre-commit: skill lint + secret scan + syntax check of every script.
+# Fast by design: syntax only. Lint negative fixtures and eval self-tests run in CI,
+# never here — this hook runs on every single commit.
 set -u
 fail=0
 cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
+
+# py_compile writes bytecode even with PYTHONDONTWRITEBYTECODE set, so redirect the
+# cache root to a throwaway dir and keep the working tree clean.
+pycache_root="$(mktemp -d 2>/dev/null || true)"
+if [ -n "${pycache_root:-}" ]; then
+  trap 'rm -rf "$pycache_root"' EXIT
+  export PYTHONPYCACHEPREFIX="$pycache_root"
+fi
 
 if command -v python3 >/dev/null; then
   python3 scripts/lint-skills.py || fail=1
@@ -14,9 +24,32 @@ else
   echo "note: gitleaks not installed, skipping secret scan"
 fi
 
-for f in runtime-templates/*.js; do
-  [ -e "$f" ] || continue
-  if command -v node >/dev/null; then node --check "$f" || fail=1; fi
-done
+# JS syntax: every runtime template, every scripts/*.js (init-workflow.js included), every scripts/*.mjs.
+if command -v node >/dev/null; then
+  for f in runtime-templates/*.js scripts/*.js scripts/*.mjs; do
+    [ -e "$f" ] || continue
+    node --check "$f" || fail=1
+  done
+else
+  echo "note: node not installed, skipping JS syntax checks"
+fi
+
+# Python syntax: every scripts/*.py.
+if command -v python3 >/dev/null; then
+  for f in scripts/*.py; do
+    [ -e "$f" ] || continue
+    python3 -m py_compile "$f" || fail=1
+  done
+fi
+
+# Shell syntax: every scripts/*.sh plus this hook itself.
+if command -v bash >/dev/null; then
+  for f in scripts/*.sh .githooks/pre-commit; do
+    [ -e "$f" ] || continue
+    bash -n "$f" || fail=1
+  done
+else
+  echo "note: bash not installed, skipping shell syntax checks"
+fi
 
 exit $fail

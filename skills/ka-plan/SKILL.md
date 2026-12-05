@@ -24,6 +24,7 @@ Role: **Technical Advisor & Design Facilitator**. Surface hidden constraints, ch
 1. **Obvious single target?** (named bug, single field, straightforward tweak) → skip `ka-plan` and proceed directly to implementation. See `references/trigger-calibration.md`.
 2. **Inspect the repo first**: read top-level manifests (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, directory tree) so options fit the project's real stack rather than generic textbook abstractions.
 3. Print on line 1: `[Mode: E/Q/D/A] | [Scale: PATCH/STANDARD/COMPLEX]`
+4. **Assumption before design**: when the design rests on a claim about existing code or caller behaviour ("this function is only called from X", "this endpoint already validates Y"), verify it against the real code per `../ka-review/references/blast-radius.md` — reach confidence level 4 (a script or test run against the real code) on every load-bearing assumption. Below level 4, print it as `unproven` in the design output plus the observation that would disprove it. Never design on a silent premise.
 
 ## 1. Modes
 

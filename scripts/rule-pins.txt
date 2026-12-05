@@ -9,3 +9,18 @@ skills/ka-db-schema/SKILL.md :: STOP and ask the user to explicitly confirm
 skills/ka-intake/SKILL.md :: Safety floor in Fast-Track Mode (non-negotiable)
 skills/ka-pr/SKILL.md :: Never `git push --force`
 skills/ka-verify/SKILL.md :: never `pkill` by name
+
+# git-guardian R1–R10: one pinned sentence per rule. Trimming prose is allowed;
+# silently deleting a rule is not.
+skills/git-guardian/SKILL.md :: Only switch branches when explicitly requested
+skills/git-guardian/SKILL.md :: No reset --hard, no rebase -i, no amend on pushed commits
+skills/git-guardian/SKILL.md :: Never stash uncommitted work without permission
+skills/git-guardian/SKILL.md :: Always ask confirmation before committing
+skills/git-guardian/SKILL.md :: Check branch and clean state before editing
+skills/git-guardian/SKILL.md :: Strictly touch only files within task boundary
+skills/git-guardian/SKILL.md :: Never run `git checkout -- .` or `git restore .`
+skills/git-guardian/SKILL.md :: Always ask when untracked/dirty changes exist
+skills/git-guardian/SKILL.md :: Provide diffstat and status after task completion
+skills/git-guardian/SKILL.md :: Never assume — always inspect actual git state.
+skills/git-guardian/SKILL.md :: Confidence < 95% → STOP → Ask the user.
+skills/git-guardian/SKILL.md :: git reset --hard, git push --force, git clean -fd
