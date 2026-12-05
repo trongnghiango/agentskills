@@ -10,12 +10,12 @@ Ship v7.5.0 across 15 host-agnostic skills: cold-start session pickup (`state-ma
 
 ## Repo state
 
-- **Branch**: `feat/v7.5-seamless-continuity` — ahead 0, behind 0 vs `main` (branch is local; not yet pushed, so no upstream)
-- **HEAD**: `ffbbb71afbefea25cea8ed2833ddece232488cc2` — `chore(v7.4.0): final polish & adversarial self-hardening (#6)`
-- **Tree SHA**: `f3756ca25fb80661129918f423e04855c7100837`
-- **Dirty**: the uncommitted v7.5.0 change set is the work in progress — 12 files modified plus `skills/ka-handoff/references/handoff-template.md` and `scripts/test-sync-facts.mjs` untracked. Switching branches or deleting files loses this work; commit before any branch operation.
+- **Branch**: `feat/v7.5-seamless-continuity` — ahead 1, behind 0 vs `main` (not yet pushed, so no upstream)
+- **HEAD**: `a757088e00d8e589aba3bb7cfda27aa344f94943` — `feat(v7.5.0): zero-drop session continuity, anti-pollution handoff, 10x suite speedup`
+- **Tree SHA**: `d57a415edceb60c033fca91ee10fd0220b6a6087`
+- **Dirty**: `clean`
 
-Both anchors above describe the last commit, not the working tree. After committing this change set the `Tree SHA` changes — re-record it then.
+`pickup` on this exact state returns `CLEAN_MATCH` (HEAD and Tree SHA both match, source clean).
 
 ## State
 
